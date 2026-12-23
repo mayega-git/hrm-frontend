@@ -1,6 +1,7 @@
 import "server-only";
 
 import { callKsm } from "@ksm/shared/server/ksm/client";
+import { resolveOrganizationId } from "@ksm/shared/server/handlers";
 import type { AppSession } from "@ksm/shared/lib/types/auth";
 
 export type TrainingStatus = "PLANNED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
@@ -54,8 +55,7 @@ export type PlanTrainingRequest = {
 };
 
 export function listTrainings(session: AppSession, organizationId?: string) {
-  const orgId = organizationId ?? session.workspace?.organizationId;
-  if (!orgId) throw new Error("organizationId is required");
+  const orgId = resolveOrganizationId(session, organizationId);
   const params = new URLSearchParams({ organizationId: orgId });
   return callKsm<TrainingResponse[]>(`/api/v1/hrm/trainings?${params}`, {}, { session });
 }
@@ -190,8 +190,7 @@ export function listTrainingRequestsByOrganization(
   session: AppSession,
   opts: { organizationId?: string; status?: TrainingRequestStatus } = {},
 ) {
-  const orgId = opts.organizationId ?? session.workspace?.organizationId;
-  if (!orgId) throw new Error("organizationId is required");
+  const orgId = resolveOrganizationId(session, opts.organizationId);
   const params = new URLSearchParams({ organizationId: orgId });
   if (opts.status) params.set("status", opts.status);
   return callKsm<TrainingRequestResponse[]>(

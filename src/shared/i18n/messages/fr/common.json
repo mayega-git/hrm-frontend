@@ -3,6 +3,7 @@
   "appNamePaie": "KSM Paie",
   "tagline": "Human Ressource Management",
   "actions": {
+    "label": "Actions",
     "save": "Enregistrer",
     "cancel": "Annuler",
     "confirm": "Confirmer",

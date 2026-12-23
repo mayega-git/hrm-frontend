@@ -11,7 +11,9 @@ export async function GET(request: NextRequest) {
   return requirePermissionRoute("hrm:training:manage", async (session) => {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status") as trainingsApi.TrainingRequestStatus | null;
+    const organizationId = searchParams.get("organizationId") ?? undefined;
     const data = await trainingsApi.listTrainingRequestsByOrganization(session, {
+      organizationId,
       status: status ?? undefined,
     });
     return Response.json({ ok: true, data });

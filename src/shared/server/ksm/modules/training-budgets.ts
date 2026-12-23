@@ -1,6 +1,7 @@
 import "server-only";
 
 import { callKsm } from "@ksm/shared/server/ksm/client";
+import { resolveOrganizationId } from "@ksm/shared/server/handlers";
 import type { AppSession } from "@ksm/shared/lib/types/auth";
 
 export type TrainingBudgetResponse = {
@@ -21,8 +22,7 @@ export type CreateTrainingBudgetRequest = {
 };
 
 export function listBudgets(session: AppSession, annee: number, organizationId?: string) {
-  const orgId = organizationId ?? session.workspace?.organizationId;
-  if (!orgId) throw new Error("organizationId is required");
+  const orgId = resolveOrganizationId(session, organizationId);
   const params = new URLSearchParams({ organizationId: orgId, annee: String(annee) });
   return callKsm<TrainingBudgetResponse[]>(
     `/api/v1/hrm/training-budgets?${params}`,
@@ -36,8 +36,7 @@ export function getBudget(id: string, session: AppSession) {
 }
 
 export function createBudget(body: CreateTrainingBudgetRequest, session: AppSession) {
-  const orgId = body.organizationId ?? session.workspace?.organizationId;
-  if (!orgId) throw new Error("organizationId is required");
+  const orgId = resolveOrganizationId(session, body.organizationId);
   return callKsm<TrainingBudgetResponse>(
     "/api/v1/hrm/training-budgets",
     { method: "POST", body: { ...body, organizationId: orgId } },

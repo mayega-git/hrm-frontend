@@ -1,8 +1,32 @@
 import "server-only";
 
+import { HttpError } from "@ksm/shared/lib/types/api";
 import { handleRoute } from "@ksm/shared/server/api-response";
 import { readSession } from "@ksm/shared/server/session";
 import type { AppSession } from "@ksm/shared/lib/types/auth";
+
+/**
+ * Resolves the effective organization id from explicit input, active session workspace,
+ * or scoped `#ORGANIZATION:<uuid>` permissions; throws an explicit HTTP 400 instead of 500.
+ */
+export function resolveOrganizationId(
+  session: AppSession,
+  explicitOrgId?: string | null,
+): string {
+  const direct = explicitOrgId?.trim();
+  if (direct) return direct;
+  const fromWorkspace = session.workspace?.organizationId?.trim();
+  if (fromWorkspace) return fromWorkspace;
+  for (const perm of session.user.permissions ?? []) {
+    const match = /#ORGANIZATION:([0-9a-f-]{36})/i.exec(perm);
+    if (match?.[1]) return match[1];
+  }
+  throw new HttpError({
+    status: 400,
+    errorCode: "ORGANIZATION_REQUIRED",
+    message: "Active organization is required.",
+  });
+}
 
 /**
  * Wraps a Route Handler with: authentication guard + standard error mapping.

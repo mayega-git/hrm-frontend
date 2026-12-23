@@ -9,11 +9,15 @@
       },
       "users": {
         "title": "Comptes de gestion",
-        "description": "Provisionnez les comptes AdminRH et paie, transmettez leurs accès"
+        "description": "Comptes disposant d'une fonction de gestion et attribution de leur rôle"
       },
       "audit": {
         "title": "Journal d'audit",
         "description": "Historique des actions d'administration"
+      },
+      "employeeAccess": {
+        "title": "Invitations à valider",
+        "description": "Validez les demandes d'invitation d'employés envoyées par l'AdminRH et le DRH"
       }
     }
   },
@@ -24,7 +28,7 @@
       "headcount": "Effectif",
       "managementAccounts": "Comptes de gestion",
       "coverage": "Fonctions pourvues",
-      "pendingAccess": "Accès à transmettre"
+      "pendingAccess": "Invitations à valider"
     },
     "coverage": {
       "title": "Couverture des fonctions",
@@ -270,19 +274,6 @@
     },
     "status": {
       "pendingPassword": "Accès à transmettre"
-    },
-    "actions": {
-      "regenerate": "Régénérer l'accès"
-    },
-    "reset": {
-      "title": "Régénérer les identifiants",
-      "subtitle": "Un nouveau mot de passe temporaire sera généré pour {name}. L'ancien sera immédiatement invalidé.",
-      "warning": "Le compte ne pourra plus se connecter avec son mot de passe actuel. Communiquez le nouveau mot de passe à la personne concernée.",
-      "confirm": "Régénérer",
-      "successHint": "Communiquez ce mot de passe à {name}. Il n'est affiché qu'une seule fois.",
-      "copy": "Copier",
-      "copied": "Copié",
-      "done": "Fermer"
     }
   },
   "users": {

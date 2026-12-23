@@ -14,6 +14,7 @@ import {
   GraduationCap,
   HeartPulse,
   KeyRound,
+  MailCheck,
   LayoutDashboard,
   Map,
   ShieldAlert,
@@ -685,7 +686,7 @@ const ADMIN_SECTIONS: NavSection[] = [
     labelKey: "sections.access",
     items: [
       { href: "/users", labelKey: "nav.users", icon: Users },
-      { href: "/employees", labelKey: "nav.employeeAccess", icon: KeyRound },
+      { href: "/employees", labelKey: "nav.employeeAccess", icon: MailCheck },
       { href: "/role-assignments", labelKey: "nav.roleAssignments", icon: ShieldCheck },
       { href: "/audit", labelKey: "nav.audit", icon: Target },
     ],

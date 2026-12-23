@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, FileSearch, ShieldCheck, Stethoscope, UserCog, UserMinus, Users, Wallet } from "lucide-react";
+import { ArrowUpRight, FileSearch, MailCheck, ShieldCheck, Stethoscope, UserCog, UserMinus, Users, Wallet } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { PageHeader } from "@ksm/shared/components/shell/page-header";
@@ -51,6 +51,10 @@ export function SupervisionDashboard() {
     queryFn: () => apiFetch<AdministrationAudit[]>("/api/admin/audit?limit=8"),
   });
   // Headcount is best-effort: a super admin without the HRM read perimeter gets a 403 → show "—".
+  const invitationsQ = useQuery({
+    queryKey: ["admin", "employees"],
+    queryFn: () => apiFetch<{ requests?: Array<{ status: string }> }>("/api/admin/employees"),
+  });
   const employeesQ = useQuery({
     queryKey: ["admin", "headcount"],
     queryFn: () => apiFetch<Array<{ id: string }>>("/api/hrm/employees"),
@@ -61,7 +65,9 @@ export function SupervisionDashboard() {
   const functions = assignmentsQ.data?.functions ?? [];
   const assigned = functions.filter((f) => f.holders.length > 0).length;
   const total = functions.length;
-  const pendingAccess = accounts.filter((a) => a.forcePasswordChange).length;
+  const pendingAccess = (invitationsQ.data?.requests ?? []).filter(
+    (r) => r.status === "PENDING_ADMIN_VALIDATION",
+  ).length;
 
   const dash = (loading: boolean, value: number | undefined) =>
     loading || value === undefined ? "—" : formatNumber(value);
@@ -92,7 +98,7 @@ export function SupervisionDashboard() {
         />
         <StatCard
           label={tSup("stats.pendingAccess")}
-          value={dash(accountsQ.isLoading, pendingAccess)}
+          value={dash(invitationsQ.isLoading, pendingAccess)}
           tone={pendingAccess > 0 ? "amber" : "gray"}
         />
       </StatCardGrid>
@@ -197,7 +203,13 @@ export function SupervisionDashboard() {
       </div>
 
       {/* Quick links */}
-      <div className="mt-5 grid grid-cols-3 gap-4">
+      <div className="mt-5 grid grid-cols-4 gap-4">
+        <QuickLink
+          href="/admin/employees"
+          icon={MailCheck}
+          tone="orange"
+          title={tCards("employeeAccess.title")}
+        />
         <QuickLink href="/admin/users" icon={Users} tone="violet" title={tCards("users.title")} />
         <QuickLink
           href="/admin/role-assignments"

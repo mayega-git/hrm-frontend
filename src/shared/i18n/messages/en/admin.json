@@ -9,11 +9,15 @@
       },
       "users": {
         "title": "Management accounts",
-        "description": "Provision AdminRH and payroll accounts, hand over their access"
+        "description": "Accounts holding a management function and their role assignment"
       },
       "audit": {
         "title": "Audit log",
         "description": "Administrative action history"
+      },
+      "employeeAccess": {
+        "title": "Invitations to validate",
+        "description": "Validate employee invitation requests sent by HR admin and HR director"
       }
     }
   },
@@ -24,7 +28,7 @@
       "headcount": "Headcount",
       "managementAccounts": "Management accounts",
       "coverage": "Functions filled",
-      "pendingAccess": "Access to hand over"
+      "pendingAccess": "Invitations to validate"
     },
     "coverage": {
       "title": "Function coverage",
@@ -270,19 +274,6 @@
     },
     "status": {
       "pendingPassword": "Access to hand over"
-    },
-    "actions": {
-      "regenerate": "Regenerate access"
-    },
-    "reset": {
-      "title": "Regenerate credentials",
-      "subtitle": "A new temporary password will be generated for {name}. The previous one is invalidated immediately.",
-      "warning": "The account will no longer be able to sign in with its current password. Hand the new password over to the right person.",
-      "confirm": "Regenerate",
-      "successHint": "Share this password with {name}. It is displayed only once.",
-      "copy": "Copy",
-      "copied": "Copied",
-      "done": "Close"
     }
   },
   "users": {

@@ -13,7 +13,9 @@ export default async function NewEmployeePage({ params }: PageProps<"/[locale]/e
   // must not reach the creation form.
   const session = await readSession();
   if (!session) redirect("/login");
-  if (!hasPermission(session, "hrm:employee:create")) redirect("/employees");
+  if (!hasPermission(session, "hrm:employee:create") && !hasPermission(session, "hrm:recruitment:create")) {
+    redirect("/employees");
+  }
 
   return <EmployeeCreateForm />;
 }

@@ -56,8 +56,8 @@
     "SPECIAL": "Special"
   },
   "create": {
-    "title": "Create an employee",
-    "subtitle": "Administrative onboarding for a new team member · generates employee code, initial contract and login account",
+    "title": "Invite an employee",
+    "subtitle": "HR onboarding request for a new team member · initiates an organization invitation",
     "sections": {
       "admin": "Administrative identification",
       "paiement": "Salary payment method",
@@ -76,32 +76,33 @@
     },
     "sidebar": {
       "bonASavoirTitle": "Good to know",
-      "bonASavoirText": "Creating an employee triggers: employee code generation, initial contract, leave balance (28 days) and a login account with a welcome email containing temporary credentials.",
+      "bonASavoirText": "The employee must already have a yowauth account. The system administrator validates your request to send the invitation email and create the HRM record.",
       "etapesTitle": "Process steps",
-      "etape1": "1 · Administrative entry",
-      "etape2": "2 · HR validation",
-      "etape3": "3 · Onboarding scheduled",
-      "etape4": "4 · First day"
+      "etape1": "1 · HR / DRH request",
+      "etape2": "2 · Admin validation",
+      "etape3": "3 · Email invitation",
+      "etape4": "4 · Acceptance"
     },
     "draft": "Save draft",
     "draftSaved": "Draft saved",
+    "noAccount": {
+      "title": "yowauth account required before inviting",
+      "description": "No yowauth account exists for {email}. Ask the person to create an account on yowauth before submitting the request.",
+      "linkLabel": "Open yowauth to create an account"
+    },
+    "roles": {
+      "EMPLOYEE_ONLY": "Employee only",
+      "MANAGER": "Team manager",
+      "HR_ADMIN": "HR administrator",
+      "HR_DIRECTOR": "HR director",
+      "PAYROLL_MANAGER": "Payroll manager"
+    },
     "credentials": {
-      "title": "Employee account created",
-      "subtitle": "Share these credentials with the employee or confirm they received the welcome email.",
-      "matricule": "Employee code",
-      "username": "Login",
-      "password": "Temporary password",
-      "passwordHint": "Must be changed on first login",
-      "emailSent": "Welcome email sent",
-      "emailFailed": "Email not sent — share credentials manually",
-      "warnings": "Warnings",
-      "copied": "Copied!",
-      "continue": "Go to employee profile",
-      "noLogin": "No account created (provisioning disabled)",
-      "noLoginTitle": "Login account not created",
-      "noLoginHint": "The employee record was saved. You can retry account creation from their profile.",
-      "loginByAdminTitle": "Login access to be created by the administrator",
-      "loginByAdminHint": "The employee record was saved. Creating login credentials is reserved to the administrator (SuperAdmin)."
+      "title": "Invitation request submitted",
+      "subtitle": "Your request has been sent to the system administrator for validation and invitation dispatch.",
+      "pendingStatus": "Pending admin",
+      "adminValidationHint": "Once approved by the system administrator, the employee will receive an invitation link by email and their HRM record will be created.",
+      "continue": "Back to employees"
     },
     "steps": {
       "identity": "Identity",
@@ -122,6 +123,11 @@
       "categorie": "Category",
       "echelon": "Step",
       "departmentCode": "Department code",
+      "managerId": "Manager",
+      "managerHint": "Approves this employee's leave requests",
+      "managerNone": "None",
+      "requestedRoleCode": "HRM business role (optional)",
+      "requestedRoleHint": "An account holds EMPLOYEE plus at most one business function.",
       "dateEmbauche": "Hire date",
       "numCnps": "CNPS number",
       "cnpsTaken": "This CNPS number is already assigned to another employee",
@@ -329,5 +335,19 @@
     "success": "Employee updated",
     "draft": "Save draft",
     "draftSaved": "Draft saved"
+  },
+  "invitationRequests": {
+    "title": "Pending invitation requests",
+    "subtitle": "Requests awaiting validation by the system administrator.",
+    "cancelButton": "Cancel request",
+    "statusPending": "Pending validation",
+    "toastCancelled": "Invitation request cancelled.",
+    "dialog": {
+      "title": "Cancel invitation request",
+      "subtitle": "Collaborator: {name}",
+      "description": "This request for {email} will be marked cancelled and no email will be sent.",
+      "keep": "Keep request",
+      "confirm": "Cancel request"
+    }
   }
 }

@@ -29,6 +29,7 @@ import { Field, Input, Label, Textarea } from "@ksm/shared/components/ui/input";
 import { WorkflowStepper, type WorkflowStep } from "@ksm/shared/components/ui/workflow-stepper";
 import { useCan } from "@ksm/shared/hooks/use-can";
 import { Link } from "@ksm/shared/i18n/navigation";
+import { clientEnv } from "@ksm/shared/env";
 import { apiFetch, BffApiError } from "@ksm/shared/lib/api-client";
 import { formatDateTime } from "@ksm/shared/lib/format";
 import { applicationStatusTone, interviewResultTone } from "@ksm/shared/lib/recruitment-status";
@@ -674,8 +675,11 @@ function ConvertDialog({
   const contractType = watch("contractType");
   const showCdEnd = contractType === "CDD" || contractType === "STAGE" || contractType === "INTERIM";
 
+  const [accountRequired, setAccountRequired] = React.useState(false);
+
   const convert = useMutation({
     mutationFn: (v: Parameters<typeof handleSubmit>[0] extends (vals: infer V) => unknown ? V : never) => {
+      setAccountRequired(false);
       const body: ConvertApplicationRequest = {
         categorie: Number(v.categorie),
         echelon: v.echelon.trim() || null,
@@ -701,8 +705,14 @@ function ConvertDialog({
       onConverted();
     },
     onError: (cause) => {
-      if (cause instanceof BffApiError) toast.error(cause.message);
-      else toast.error(tErrors("unknown"));
+      if (cause instanceof BffApiError) {
+        if (cause.errorCode === "EMPLOYEE_ACCOUNT_REQUIRED") {
+          setAccountRequired(true);
+        }
+        toast.error(cause.message);
+      } else {
+        toast.error(tErrors("unknown"));
+      }
     },
   });
 
@@ -730,6 +740,21 @@ function ConvertDialog({
       }
     >
       <div className="grid grid-cols-2 gap-3">
+        {accountRequired && (
+          <div className="col-span-2 rounded-[11px] border border-warning-300 bg-warning-50 px-4 py-3 text-[12.5px] text-warning-900">
+            <p className="font-semibold">
+              Aucun compte yowauth n&apos;est associe a ce candidat. Demandez au candidat de creer son compte puis reessayez.
+            </p>
+            <a
+              href={clientEnv.NEXT_PUBLIC_CREATE_ACCOUNT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1 inline-flex font-semibold text-teal-700 underline"
+            >
+              {clientEnv.NEXT_PUBLIC_CREATE_ACCOUNT_URL}
+            </a>
+          </div>
+        )}
         <Field label={t("fields.categorie")} error={errors.categorie && tCommon("actions.create")}>
           <Input type="number" min={1} max={12} step={1} {...register("categorie", { required: true })} />
         </Field>

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { requirePermissionRoute } from "@ksm/shared/server/handlers";
+import { hasPermission } from "@ksm/shared/server/permissions";
 import * as employeesApi from "@ksm/shared/server/ksm/modules/employees";
 import * as medicalApi from "@ksm/shared/server/ksm/modules/medical";
 import { findMyEmployee } from "@ksm/shared/server/orchestration/find-my-employee";
@@ -35,14 +36,22 @@ export async function GET() {
     );
     const contractAlerts = contractsByEmployee.flat();
 
-    // Medical fitness visits overdue or due soon
-    const fitness = await medicalApi.listFitness(session);
-    const medicalAlerts = fitness
-      .filter((v) => teamIds.has(v.employeeId) && alertLevel(v.prochaineEcheance, 30) !== "OK")
-      .map((v) => ({
-        ...v,
-        employeeName: team.find((e) => e.id === v.employeeId)?.actorDisplayName ?? null,
-      }));
+    // Medical fitness visits overdue or due soon — only queried when the signed-in role
+    // holds `hrm:medical:fitness` (MANAGER holds contract:read only, never clinical fitness).
+    let medicalAlerts: Array<Awaited<ReturnType<typeof medicalApi.listFitness>>[number] & { employeeName: string | null }> = [];
+    if (hasPermission(session, "hrm:medical:fitness")) {
+      try {
+        const fitness = await medicalApi.listFitness(session);
+        medicalAlerts = fitness
+          .filter((v) => teamIds.has(v.employeeId) && alertLevel(v.prochaineEcheance, 30) !== "OK")
+          .map((v) => ({
+            ...v,
+            employeeName: team.find((e) => e.id === v.employeeId)?.actorDisplayName ?? null,
+          }));
+      } catch {
+        medicalAlerts = [];
+      }
+    }
 
     return Response.json({ ok: true, data: { contractAlerts, medicalAlerts } });
   });

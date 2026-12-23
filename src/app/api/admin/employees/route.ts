@@ -1,28 +1,36 @@
 import "server-only";
 
+import { NextRequest } from "next/server";
 import { requirePermissionRoute } from "@ksm/shared/server/handlers";
-import { listTenantUsers } from "@ksm/shared/server/ksm/modules/admin";
-import { listEmployees } from "@ksm/shared/server/ksm/modules/employees";
+import {
+  listEmployeeInvitationRequests,
+  listEmployees,
+  listOrganizationMemberships,
+} from "@ksm/shared/server/ksm/modules/employees";
+import {
+  executeValidatedEmployeeInvite,
+  type CreateEmployeeOrchestratedInput,
+} from "@ksm/shared/server/orchestration/create-employee";
 
-/**
- * Admin-only listing of the tenant's employees enriched with a `hasLogin` flag,
- * so the SuperAdmin can tell which fiches still need a login provisioned.
- */
 export async function GET() {
   return requirePermissionRoute("tenant:admin", async (session) => {
-    const [employees, users] = await Promise.all([
+    const organizationId = session.workspace?.organizationId;
+    const [requests, memberships, employees] = await Promise.all([
+      listEmployeeInvitationRequests(session),
+      organizationId ? listOrganizationMemberships(organizationId, session) : Promise.resolve([]),
       listEmployees(session),
-      listTenantUsers(session),
     ]);
-    const actorIdsWithLogin = new Set(users.map((u) => u.actorId));
-    const data = employees.map((e) => ({
-      id: e.id,
-      matricule: e.matricule,
-      displayName: e.actorDisplayName ?? "",
-      actorId: e.actorId,
-      status: e.status,
-      hasLogin: actorIdsWithLogin.has(e.actorId),
-    }));
-    return Response.json({ ok: true, data });
+    return Response.json({
+      ok: true,
+      data: { requests, memberships, employees },
+    });
+  });
+}
+
+export async function POST(request: NextRequest) {
+  return requirePermissionRoute("tenant:admin", async (session) => {
+    const body = (await request.json()) as CreateEmployeeOrchestratedInput;
+    const result = await executeValidatedEmployeeInvite(body, session);
+    return Response.json({ ok: true, data: result }, { status: 201 });
   });
 }

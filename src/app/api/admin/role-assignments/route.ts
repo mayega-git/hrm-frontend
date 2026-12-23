@@ -8,7 +8,11 @@ import {
   ROLE_CODE_TO_SLUG,
 } from "@ksm/shared/lib/roles";
 import { fail, ok } from "@ksm/shared/server/api-response";
-import { EXCLUSIVE_FUNCTION_CODES, holdersByRole } from "@ksm/shared/server/admin/exclusive-roles";
+import {
+  assertNoRoleCumulation,
+  EXCLUSIVE_FUNCTION_CODES,
+  holdersByRole,
+} from "@ksm/shared/server/admin/exclusive-roles";
 import { requirePermissionRoute } from "@ksm/shared/server/handlers";
 import * as adminApi from "@ksm/shared/server/ksm/modules/admin";
 import type { AdministrationRole } from "@ksm/shared/server/ksm/modules/admin";
@@ -82,6 +86,19 @@ export async function POST(request: NextRequest) {
     const role: AdministrationRole | undefined = roles.find((r) => r.id === roleId);
     if (!role) {
       return fail(404, "NOT_FOUND", "Unknown role");
+    }
+
+    // Check anti-cumul BEFORE revoking any previous holder on single-holder replacement.
+    if (userId) {
+      const cumulationConflict = await assertNoRoleCumulation({
+        userId,
+        targetRole: role,
+        session,
+        roles,
+      });
+      if (cumulationConflict) {
+        return cumulationConflict;
+      }
     }
 
     const holders = (await holdersByRole(users, new Set([roleId]), session)).get(roleId) ?? [];

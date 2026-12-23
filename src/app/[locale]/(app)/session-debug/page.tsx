@@ -1,7 +1,7 @@
 import { readSession } from "@ksm/shared/server/session";
 import { redirect } from "@ksm/shared/i18n/navigation";
 import { setRequestLocale } from "next-intl/server";
-import { roleSlug, inferRoleSlugFromPermissions, entitledSlugs, defaultSlug, ROLE_CODE_TO_SLUG } from "@ksm/shared/lib/roles";
+import { roleSlug, inferRoleSlugFromPermissions, entitledSlugs, defaultSlug, roleCodeToSlug } from "@ksm/shared/lib/roles";
 
 export default async function SessionDebugPage({ params }: PageProps<"/[locale]/session-debug">) {
   const { locale } = await params;
@@ -20,7 +20,7 @@ export default async function SessionDebugPage({ params }: PageProps<"/[locale]/
   const entitled = entitledSlugs(roles, permissions);
   const def = defaultSlug(roles, permissions);
 
-  const mapped = roles.map((r) => `${r} → ${ROLE_CODE_TO_SLUG[r] ?? "(unmapped)"}`);
+  const mapped = roles.map((r) => `${r} → ${roleCodeToSlug(r) ?? "(unmapped)"}`);
 
   const keyPerms = [
     "tenant:admin", "system:admin", "iam:admin",
@@ -29,9 +29,6 @@ export default async function SessionDebugPage({ params }: PageProps<"/[locale]/
   ];
 
   const normalized = permissions.map((p) => p.split("#")[0] ?? p);
-  const normalizedSet = new Set(normalized);
-  const IDENTITY_PERMISSIONS = ["tenant:admin", "system:admin", "iam:admin"];
-  const canProvisionLogins = IDENTITY_PERMISSIONS.some((p) => normalizedSet.has(p));
 
   const data = {
     user: session.user.fullName,
@@ -43,7 +40,6 @@ export default async function SessionDebugPage({ params }: PageProps<"/[locale]/
     inferredFromPermissions: inferred,
     entitledSlugs: entitled,
     defaultSlug: def,
-    canProvisionLogins,
     keyPermissions: Object.fromEntries(keyPerms.map((p) => [p, normalized.some((x) => x === p || x.startsWith(p + ":"))])),
     normalizedPermissions: normalized,
     allPermissions: permissions,

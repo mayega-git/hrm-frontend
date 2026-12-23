@@ -3,11 +3,11 @@
 ## 0. À retenir
 
 1. **Aucun héritage entre rôles.** Chaque rôle est une liste plate de permissions (`roles_core.role.permissions`).
-2. **Le DRH (`HR_DIRECTOR`) est défini dans la démo (V68) et, depuis la correction E1 sur la branche `hrm/payroll`, dans les modèles de rôles du kernel.** Il n'a aucun espace dans le frontend : il arrive dans l'Espace employé et ne peut y mener aucun de ses cas d'utilisation.
+2. **Le DRH (`HR_DIRECTOR`) est défini dans la démo (V68) et, depuis la correction E1 sur la branche `hrm/payroll`, dans les modèles de rôles du kernel.** Il dispose désormais de son espace dédié `hr-director` dans le frontend (réutilisation des écrans `hr-admin` dans le périmètre de ses 27 permissions `hrm:*`), et les codes de rôles portant un suffixe de portée (`#ORGANIZATION:<uuid>`, `#TENANT`) sont normalisés avant correspondance.
 3. **Les permissions `hrm:*` de chaque rôle sont incluses dans celles de `HR_ADMIN`** : le DRH en a 27, l'Admin RH 55.
-4. **Manager et Comptable/DAF n'ont pas non plus d'espace propre.** Le rôle `HR_CONTROLLER` est supprimé : ses permissions (consultation globale des domaines RH et KPI) sont intégralement couvertes par `HR_ADMIN`.
-5. **Avec un seul rôle par compte, l'organisation de démo HRM+Paie n'a aucun écran permettant de valider une paie** (écart E12).
-6. **Un cycle de paie ne peut pas atteindre `PAID`, donc pas être clôturé** (écart E14).
+4. **Manager et Comptable/DAF ont également leur espace dédié.** Le Manager arrive dans `manager` (E18) et le Comptable (`ACCOUNTANT`) arrive déjà dans `payroll-manager` (via `hrm:payroll:validate` et `accounting:post`). Seul le DRH manquait encore d'espace, désormais `hr-director`. Le rôle `HR_CONTROLLER` est supprimé : ses permissions (consultation globale des domaines RH et KPI) sont intégralement couvertes par `HR_ADMIN`.
+5. **Règle de non-cumul des fonctions métier :** tout compte HRM a le rôle `EMPLOYEE` plus **au plus une** fonction métier HRM (`MANAGEMENT_FUNCTION_CODES` dans `roles.ts` : `HR_ADMIN`, `HR_DIRECTOR`, `ACCOUNTANT`, `PAYROLL_MANAGER`, `OCCUPATIONAL_DOCTOR`, `MANAGER`, `RECRUITER`). `SUPER_ADMIN` est un méta-rôle de plateforme soumis à la même limite pour ses fonctions métier, sans dérogation (y compris à l'amorçage). `EMPLOYEE` est toujours permis. Contrôle appliqué côté serveur Next (`ROLE_CUMULATION_FORBIDDEN`, HTTP 409).
+6. **Un cycle de paie ne peut pas atteindre `PAID`, donc pas être clôturé** (écart E14 côté kernel non déployé).
 
 ## 1. Sources et limites
 
@@ -26,7 +26,7 @@ Limites :
 
 | Plateforme | Description | Espaces |
 |---|---|---|
-| Web HRM (`apps/hrm`, PWA) | Next.js | Employé, Administration RH, Médecine du travail, Contrôle de gestion (inaccessible), Administration système |
+| Web HRM (`apps/hrm`, PWA) | Next.js | Employé, Administration RH, Direction des RH (`hr-director`), Management d'équipe (`manager`), Médecine du travail, Contrôle de gestion (inaccessible), Administration système |
 | Web Paie (`apps/payroll`, PWA) | Next.js | Gestion de la paie |
 | API kernel | `/api/v1/hrm/*`, `/api/v1/payroll/*` | sans interface |
 
@@ -90,19 +90,19 @@ Libre-service sans permission (il suffit d'être connecté) : `/leaves/mine`, `/
 | Acteur | Rôle (code) | Compte de démo | Espace obtenu |
 |---|---|---|---|
 | Employé | `EMPLOYEE` | `employee` | HRM : Employé |
-| Manager | `MANAGER` | `manager` | HRM : Employé (rôle non reconnu) |
-| DRH | `HR_DIRECTOR` | `drh` | HRM : Employé (rôle non reconnu) |
+| Manager | `MANAGER` | `manager` | HRM : Management d'équipe (`manager`) |
+| DRH | `HR_DIRECTOR` | `drh` | HRM : Direction des RH (`hr-director`) |
 | Admin RH | `HR_ADMIN` | `hr.admin` | HRM : Administration RH |
 | Recruteur | `RECRUITER` | `recruiter` | HRM : Administration RH (déduit de `employee:create`) |
-| Comptable / DAF | `ACCOUNTANT` | `accountant` | HRM : Employé (rôle non reconnu) |
+| Comptable / DAF | `ACCOUNTANT` | `accountant` | Paie : Gestion de la paie (`payroll-manager`, via `hrm:payroll:validate` et `accounting:post`) |
 | Super Admin | `SUPER_ADMIN` | `super.admin` | HRM : Administration système seulement |
 | Gestionnaire de paie | `PAYROLL_MANAGER` | `payroll` | Paie |
 | Administrateur paie autonome | `PAYROLL_ADMIN` | `payroll.standalone` | Paie |
 | Médecin du travail | `OCCUPATIONAL_DOCTOR` | `doctor` | HRM : Médecine du travail |
 
-**Attribution des rôles :** l'administrateur système attribue toutes les fonctions (Admin RH, DRH, Comptable, Gestionnaire de paie, Médecin : un titulaire ; Manager, Recruteur : plusieurs). La délégation au DRH a été écartée : elle sortait des modules HRM et paie. `EMPLOYEE` est attribué automatiquement à la création du compte d'un employé.
+**Attribution des rôles et règle de non-cumul :** l'administrateur système attribue toutes les fonctions (Admin RH, DRH, Comptable, Gestionnaire de paie, Médecin : un titulaire ; Manager, Recruteur : plusieurs). La délégation au DRH a été écartée : elle sortait des modules HRM et paie. `EMPLOYEE` est attribué automatiquement à la création du compte d'un employé et reste toujours permis. Tout compte HRM porte `EMPLOYEE` plus **au plus une** fonction métier (`MANAGEMENT_FUNCTION_CODES`) ; `SUPER_ADMIN` est un méta-rôle de plateforme soumis à la même limite pour ses fonctions métier, sans dérogation (y compris à l'amorçage). Le BFF Next refuse tout cumul (`ROLE_CUMULATION_FORBIDDEN`, HTTP 409). Un compte opérationnel dispose ainsi au plus de deux espaces : `employee` et son espace de fonction.
 
-Quand le code de rôle n'est pas reconnu, le frontend déduit l'espace (`roles.ts`, `inferRoleSlugFromPermissions`), dans cet ordre : `tenant:admin` donne Administration système ; sinon `employee:create` donne Administration RH ; sinon `payroll:run` donne Paie ; sinon `medical:create` donne Médecin ; sinon Employé.
+Les codes de rôles renvoyés par la session peuvent porter un suffixe de portée (`#ORGANIZATION:<uuid>`, `#TENANT`) ; `roles.ts` retire ce suffixe avant de mapper vers le slug. Quand le code de rôle n'est pas reconnu, le frontend déduit l'espace (`roles.ts`, `inferRoleSlugFromPermissions` et `hasPayrollWorkspaceAccess`), dans cet ordre : `tenant:admin` donne Administration système ; sinon `employee:create` donne Administration RH ; sinon `payroll:run` donne Paie ; sinon `leave:approve` donne Management d'équipe ; sinon `medical:create` donne Médecin ; sinon `training:create` + `budget:create` donne Direction des RH ; sinon Employé (et `payroll:validate` ou `accounting:post` donne aussi l'accès à `payroll-manager`).
 
 ## 5. Tableaux par acteur
 
@@ -416,7 +416,7 @@ K = `KSM_Kernel_Layer`, F = `hrm-payroll`.
 |---|---|---|---|---|
 | E1 | **Corrigé** (branche `hrm/payroll`, non commité) : le DRH n'était défini que dans le seed | Table 3.1, UC-13, UC-15 | K `AdministrationApplicationService` : modèle `HR_DIRECTOR`, mêmes droits que la démo | Un tenant existant sans DRH l'obtient par `POST /api/administration/roles/defaults` |
 | E2 | Aucun héritage ni relation entre acteurs | Fig. 3.1 sans généralisation | K `V1__baseline.sql`, `Role.java` | Droits illisibles sans la matrice |
-| E3 | **Partiellement corrigé** (branche `hrm/payroll`, non commité) : Manager, DRH, Recruteur, Comptable. L'admin système peut les voir et les attribuer (DRH et Comptable : un titulaire ; Manager et Recruteur : plusieurs). **Reste** : leurs espaces et écrans | Table 3.1 | F `roles.ts` (`MANAGEMENT_FUNCTION_CODES`, `SINGLE_HOLDER_FUNCTION_CODES`), routes et écrans `admin` | Manager, DRH et Comptable arrivent encore dans l'Espace employé |
+| E3 | **Corrigé pour Manager, Comptable et DRH** (branche `hrm/payroll`) : Manager (`manager`, E18), Comptable (`payroll-manager` via `hrm:payroll:validate` et `accounting:post`) et DRH (`hr-director`) disposent de leurs espaces. Normalisation des suffixes `#SCOPE` et règle anti-cumul côté serveur Next (`ROLE_CUMULATION_FORBIDDEN`) en place. **Reste** : éventuel espace dédié Recruteur (actuellement routé sur `hr-admin` via `hrm:employee:create`). | Table 3.1 | F `roles.ts`, `sidebar.ts`, `hr-director/`, `exclusive-roles.ts` | Le DRH accède à ses 27 permissions dans `hr-director`, sans cumul de fonctions |
 | E4 | Espace Contrôleur inaccessible | absent | F `roles.ts:169-188` | Pages jamais atteintes |
 | E5 | **Corrigé** (branche `hrm/payroll`, non commité) : `hrm:contract:update` n'était accordée à personne | UC-04 | K catalogue, modèles RH et migration `V261__hrm_contract_update_permission.sql` | Effectif au prochain démarrage du kernel (puis reconnexion) |
 | E6 | **Corrigé** (branche `hrm/payroll`, non commité) : `hrm:medical:fitness` accordée à HR_ADMIN, SUPER_ADMIN, ORGANIZATION_ADMIN, HR_DIRECTOR | absent | K `AdministrationApplicationService.java` + migration `V262__hrm_medical_permissions.sql` | `/medical/fitness` accessible |
@@ -425,7 +425,7 @@ K = `KSM_Kernel_Layer`, F = `hrm-payroll`.
 | E9 | Aucun contrôle manager et équipe | « congés de son équipe » | K `LeaveService.approveLeave` | Approbation hors équipe possible |
 | E10 | **Corrigé** (branche `hrm/payroll`, non commité) : `resolveManager()` lit le `managerId` de l'employé et résout son acteur | UC-09 étape 4 | K `ActorCoreHrmActorPort.java` + injection `EmployeeRepository` | Circuit de validation correct |
 | E11 | **Corrigé** (branche `hrm/payroll`, non commité) : section « Paie » ajoutée dans la sidebar Admin RH (`hrm:payroll:read`) + page `/hr-admin/payroll` avec lien vers l'app Paie | UC-06 | F `sidebar.ts` + `hr-admin/payroll/page.tsx` | Admin RH accède aux cycles de paie |
-| E12 | **Corrigé** via E11 + E13 : Admin RH a désormais un point d'entrée paie dans l'app HRM, et le template PAYROLL_MANAGER ne garde plus `validate` (aligné sur seed V98) | UC-07 (Comptable) | F sidebar + K template | Cycle de validation accessible |
+| E12 | **Corrigé** via E11 + E13 + accès `payroll-manager` du Comptable (`hrm:payroll:validate` + `accounting:post`) | UC-07 (Comptable) | F `roles.ts` (`hasPayrollWorkspaceAccess`), sidebar + K template | Cycle de validation accessible pour Admin RH et Comptable |
 | E13 | **Corrigé** (branche `hrm/payroll`, non commité) : `hrm:payroll:validate` retiré du template PAYROLL_MANAGER | absent | K `AdministrationApplicationService.java` constante `PAYROLL_PERMISSIONS` | Templates et seeds alignés |
 | E14 | **Corrigé** (branche `hrm/payroll`, non commité) : `handlePaymentCallback` appelle `run.markPaid()` quand toutes les entries sont PAID | machine à états §5.2 | K `PayrollRunService.java` | Cycle passe à `PAID` puis `CLOSED` |
 | E15 | **Corrigé** (branche `hrm/payroll`, non commité) : plafond `hrm.loan.max-active-amount` (défaut 500 000 FCFA) rejeté si dépassé | UC-11 | K `LoanAdvanceService.java` | Endettement limité |

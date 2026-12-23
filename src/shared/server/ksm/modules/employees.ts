@@ -74,12 +74,10 @@ export type LeaveBalanceResponse = {
 /* ============================== Requests ============================== */
 
 export type CreateEmployeeRequest = {
-  /** Existing actor. When omitted, email + firstName + lastName are used for resolve-or-create. */
-  actorId?: string;
-  email?: string;
-  firstName?: string;
-  lastName?: string;
-  phoneNumber?: string;
+  /** Existing actor linked to an existing yowauth account (required). */
+  actorId: string;
+  id?: string;
+  managerId?: string;
   numCnps?: string;
   categorie: number;
   echelon?: string;
@@ -100,7 +98,7 @@ export type UpdateEmployeeRequest = {
   compteBancaire?: string;
   numMobileMoney?: string;
   operateurMm?: MobileOperator;
-  managerId?: string;
+  managerId?: string | null;
 };
 
 export type TerminateEmployeeRequest = { terminationDate: string; reason: string };
@@ -331,6 +329,187 @@ export function checkCnpsAvailability(value: string, session: AppSession) {
   return callKsm<boolean>(
     `/api/v1/hrm/employees/check-cnps?value=${encodeURIComponent(value)}`,
     {},
+    { session },
+  );
+}
+
+export type OrganizationMembershipResponse = {
+  id: string;
+  organizationId: string;
+  userId?: string | null;
+  actorId?: string | null;
+  email?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  roleId?: string | null;
+  roleName?: string | null;
+  status: "PENDING" | "ACTIVE" | "REMOVED" | string;
+  matricule?: string | null;
+  joinedAt?: string | null;
+};
+
+export type InviteOrganizationEmployeeRequest = {
+  email: string;
+  roleId?: string | null;
+  matricule?: string | null;
+};
+
+export function listOrganizationMemberships(organizationId: string, session: AppSession) {
+  return callKsm<OrganizationMembershipResponse[]>(
+    `/api/employees?organizationId=${encodeURIComponent(organizationId)}`,
+    {},
+    { session },
+  );
+}
+
+export function inviteOrganizationEmployee(
+  organizationId: string,
+  body: InviteOrganizationEmployeeRequest,
+  session: AppSession,
+) {
+  return callKsm<OrganizationMembershipResponse>(
+    `/api/employees/invite?organizationId=${encodeURIComponent(organizationId)}`,
+    { method: "POST", body },
+    { session },
+  );
+}
+
+export function resendEmployeeInvitation(membershipId: string, session: AppSession) {
+  return callKsm<OrganizationMembershipResponse>(
+    `/api/employees/${membershipId}/resend-invitation`,
+    { method: "POST" },
+    { session },
+  );
+}
+
+export function cancelEmployeeInvitation(membershipId: string, session: AppSession) {
+  return callKsm<void>(`/api/employees/${membershipId}`, { method: "DELETE" }, { session });
+}
+
+export type EmployeeInvitationRequestStatus =
+  | "PENDING_ADMIN_VALIDATION"
+  | "INVITED"
+  | "REJECTED"
+  | "CANCELLED";
+
+export type EmployeeInvitationRequestResponse = {
+  id: string;
+  organizationId: string;
+  agencyId: string | null;
+  managerId: string | null;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  phoneNumber: string | null;
+  cnpsNumber: string;
+  matricule: string | null;
+  requestedRoleCode: string | null;
+  hireDate: string;
+  department: string | null;
+  jobTitle: string | null;
+  category: string | null;
+  echelon: string | null;
+  contractType: string | null;
+  baseSalary: number | null;
+  paymentChannel: string | null;
+  bankName: string | null;
+  iban: string | null;
+  mobileOperator: string | null;
+  mobileNumber: string | null;
+  status: EmployeeInvitationRequestStatus | string;
+  requestedByUserId: string;
+  requestedByActorId: string | null;
+  validatedByUserId: string | null;
+  rejectionReason: string | null;
+  organizationMembershipId: string | null;
+  hrmEmployeeId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type InitiateEmployeeInvitationRequestBody = {
+  agencyId?: string | null;
+  managerId?: string | null;
+  email: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  phoneNumber?: string | null;
+  cnpsNumber: string;
+  matricule?: string | null;
+  requestedRoleCode?: string | null;
+  hireDate: string;
+  department?: string | null;
+  jobTitle?: string | null;
+  category?: string | null;
+  echelon?: string | null;
+  contractType?: string | null;
+  baseSalary?: number | null;
+  paymentChannel?: string | null;
+  bankName?: string | null;
+  iban?: string | null;
+  mobileOperator?: string | null;
+  mobileNumber?: string | null;
+};
+
+export function listEmployeeInvitationRequests(
+  session: AppSession,
+  status?: EmployeeInvitationRequestStatus,
+) {
+  const qs = status ? `?status=${encodeURIComponent(status)}` : "";
+  return callKsm<EmployeeInvitationRequestResponse[]>(
+    `/api/v1/hrm/employee-invitation-requests${qs}`,
+    {},
+    { session },
+  );
+}
+
+export function getEmployeeInvitationRequest(requestId: string, session: AppSession) {
+  return callKsm<EmployeeInvitationRequestResponse>(
+    `/api/v1/hrm/employee-invitation-requests/${requestId}`,
+    {},
+    { session },
+  );
+}
+
+export function createEmployeeInvitationRequest(
+  body: InitiateEmployeeInvitationRequestBody,
+  session: AppSession,
+) {
+  return callKsm<EmployeeInvitationRequestResponse>(
+    "/api/v1/hrm/employee-invitation-requests",
+    { method: "POST", body },
+    { session },
+  );
+}
+
+export function markInvitationRequestInvited(
+  requestId: string,
+  body: { organizationMembershipId?: string | null; hrmEmployeeId?: string | null },
+  session: AppSession,
+) {
+  return callKsm<EmployeeInvitationRequestResponse>(
+    `/api/v1/hrm/employee-invitation-requests/${requestId}/mark-invited`,
+    { method: "POST", body },
+    { session },
+  );
+}
+
+export function rejectInvitationRequest(
+  requestId: string,
+  reason: string | undefined,
+  session: AppSession,
+) {
+  return callKsm<EmployeeInvitationRequestResponse>(
+    `/api/v1/hrm/employee-invitation-requests/${requestId}/reject`,
+    { method: "POST", body: { reason: reason ?? null } },
+    { session },
+  );
+}
+
+export function cancelInvitationRequest(requestId: string, session: AppSession) {
+  return callKsm<EmployeeInvitationRequestResponse>(
+    `/api/v1/hrm/employee-invitation-requests/${requestId}`,
+    { method: "DELETE" },
     { session },
   );
 }

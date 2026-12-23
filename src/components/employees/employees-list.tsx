@@ -1,14 +1,17 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Download, Loader2, Plus, Search, Upload } from "lucide-react";
+import { Download, Loader2, Plus, Search, Trash2, Upload } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
+import { CancelInvitationDialog } from "@/components/employees/cancel-invitation-dialog";
+import { useSession } from "@ksm/shared/components/providers/session-provider";
 import { PageHeader } from "@ksm/shared/components/shell/page-header";
 import { Avatar } from "@ksm/shared/components/ui/avatar";
 import { Badge } from "@ksm/shared/components/ui/badge";
 import { Button } from "@ksm/shared/components/ui/button";
+import { Card, CardContent } from "@ksm/shared/components/ui/card";
 import { Chip } from "@ksm/shared/components/ui/chip";
 import { Column, DataTable } from "@ksm/shared/components/ui/data-table";
 import { StatCard, StatCardGrid } from "@ksm/shared/components/ui/stat-card";
@@ -18,7 +21,11 @@ import { apiFetch, BffApiError } from "@ksm/shared/lib/api-client";
 import { employeeStatusTone } from "@ksm/shared/lib/employee-status";
 import { formatDate } from "@ksm/shared/lib/format";
 import { cn, fileSrc, initials } from "@ksm/shared/lib/utils";
-import type { EmployeeResponse, EmployeeStatus } from "@ksm/shared/server/ksm/modules/employees";
+import type {
+  EmployeeInvitationRequestResponse,
+  EmployeeResponse,
+  EmployeeStatus,
+} from "@ksm/shared/server/ksm/modules/employees";
 
 type StatusFilter = "all" | EmployeeStatus;
 
@@ -27,18 +34,39 @@ const AVATAR_TONES = ["orange", "blue", "green", "violet", "amber", "teal"] as c
 export function EmployeesList() {
   const t = useTranslations("employees");
   const tList = useTranslations("employees.list");
-  const canManage = useCan("hrm:employee:create");
+  const tInvReq = useTranslations("employees.invitationRequests");
+  const { session } = useSession();
+  const canCreateEmployee = useCan("hrm:employee:create");
+  const canCreateRecruitment = useCan("hrm:recruitment:create");
+  const canManage = canCreateEmployee || canCreateRecruitment;
   const tStatus = useTranslations("employees.status");
   const tCommon = useTranslations("common");
   const router = useRouter();
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("all");
   const [deptFilter, setDeptFilter] = React.useState<string>("all");
   const [search, setSearch] = React.useState("");
+  const [cancelTarget, setCancelTarget] = React.useState<EmployeeInvitationRequestResponse | null>(null);
 
   const query = useQuery({
     queryKey: ["hrm", "employees"],
     queryFn: () => apiFetch<EmployeeResponse[]>("/api/hrm/employees"),
   });
+
+  const pendingRequestsQuery = useQuery({
+    queryKey: ["hrm", "invitation-requests", "PENDING_ADMIN_VALIDATION"],
+    queryFn: () =>
+      apiFetch<EmployeeInvitationRequestResponse[]>(
+        "/api/admin/employees/requests?status=PENDING_ADMIN_VALIDATION",
+      ),
+    enabled: canManage,
+  });
+  const pendingRequests = React.useMemo(
+    () =>
+      (pendingRequestsQuery.data ?? []).filter(
+        (r) => r.status === "PENDING_ADMIN_VALIDATION",
+      ),
+    [pendingRequestsQuery.data],
+  );
 
   const all = React.useMemo(() => query.data ?? [], [query.data]);
   const departments = React.useMemo(() => {
@@ -274,6 +302,52 @@ export function EmployeesList() {
         </div>
       </div>
 
+      {canManage && pendingRequests.length > 0 && (
+        <section className="mb-6">
+          <div className="mb-3">
+            <h2 className="text-[15px] font-bold text-ink">{tInvReq("title")}</h2>
+            <p className="text-[12.5px] text-ink-3">{tInvReq("subtitle")}</p>
+          </div>
+          <Card>
+            <CardContent padding="md">
+              <div className="divide-y divide-line-soft">
+                {pendingRequests.map((req) => {
+                  const fullName = [req.firstName, req.lastName].filter(Boolean).join(" ") || req.email;
+                  const isRequester = req.requestedByUserId === session?.user.userId;
+                  return (
+                    <div
+                      key={req.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1 last:pb-1"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-[13.5px] font-semibold text-ink">{fullName}</div>
+                        <div className="truncate text-[12px] text-ink-3">
+                          {req.email} · {req.cnpsNumber} · {req.hireDate}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <Badge tone="warning">{tInvReq("statusPending")}</Badge>
+                        {isRequester && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setCancelTarget(req)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            {tInvReq("cancelButton")}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+      )}
+
       {query.isLoading ? (
         <div className="grid place-items-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-orange-500" />
@@ -291,6 +365,8 @@ export function EmployeesList() {
           onRowClick={(e) => router.push(`/employees/${e.id}`)}
         />
       )}
+
+      <CancelInvitationDialog request={cancelTarget} onClose={() => setCancelTarget(null)} />
     </>
   );
 }

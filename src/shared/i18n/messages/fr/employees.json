@@ -56,8 +56,8 @@
     "SPECIAL": "Exceptionnel"
   },
   "create": {
-    "title": "Créer un employé",
-    "subtitle": "Onboarding administratif d'un nouveau collaborateur · génère le matricule, le contrat initial et le compte employé",
+    "title": "Inviter un employé",
+    "subtitle": "Initialisation RH d'un nouveau collaborateur · crée une demande d'invitation sur l'organisation",
     "sections": {
       "admin": "Identification administrative",
       "paiement": "Mode de paiement du salaire",
@@ -76,32 +76,33 @@
     },
     "sidebar": {
       "bonASavoirTitle": "Bon à savoir",
-      "bonASavoirText": "La création d'employé déclenche en cascade : génération du matricule, contrat initial, solde de congés (28 j) et création du compte avec envoi d'un email de bienvenue contenant les identifiants provisoires.",
+      "bonASavoirText": "Le collaborateur doit disposer d'un compte yowauth existant. L'administrateur système validera ensuite votre demande pour envoyer le lien d'invitation et créer la fiche employé.",
       "etapesTitle": "Étapes du processus",
-      "etape1": "1 · Saisie administrative",
-      "etape2": "2 · Validation DRH",
-      "etape3": "3 · Onboarding planifié",
-      "etape4": "4 · Premier jour"
+      "etape1": "1 · Saisie RH / DRH",
+      "etape2": "2 · Validation Admin",
+      "etape3": "3 · Invitation email",
+      "etape4": "4 · Acceptation"
     },
     "draft": "Brouillon",
     "draftSaved": "Brouillon enregistré",
+    "noAccount": {
+      "title": "Compte yowauth requis avant l'invitation",
+      "description": "Aucun compte yowauth n'a été trouvé pour {email}. Demandez au futur collaborateur de créer son compte sur yowauth avant de relancer la demande.",
+      "linkLabel": "Ouvrir yowauth pour créer un compte"
+    },
+    "roles": {
+      "EMPLOYEE_ONLY": "Employé uniquement",
+      "MANAGER": "Manager d'équipe",
+      "HR_ADMIN": "Administrateur RH",
+      "HR_DIRECTOR": "Directeur des ressources humaines",
+      "PAYROLL_MANAGER": "Responsable paie"
+    },
     "credentials": {
-      "title": "Compte employé créé",
-      "subtitle": "Transmettez ces identifiants à l'employé ou vérifiez qu'il a bien reçu l'email de bienvenue.",
-      "matricule": "Matricule",
-      "username": "Identifiant de connexion",
-      "password": "Mot de passe provisoire",
-      "passwordHint": "À changer obligatoirement dès la première connexion",
-      "emailSent": "Email de bienvenue envoyé",
-      "emailFailed": "Email non envoyé — transmettez les identifiants manuellement",
-      "warnings": "Avertissements",
-      "copied": "Copié !",
-      "continue": "Accéder au profil employé",
-      "noLogin": "Aucun compte créé (provisionnement désactivé)",
-      "noLoginTitle": "Compte de connexion non créé",
-      "noLoginHint": "L'employé est bien enregistré. Vous pourrez réessayer la création du compte depuis sa fiche.",
-      "loginByAdminTitle": "Accès de connexion à créer par l'administrateur",
-      "loginByAdminHint": "L'employé est enregistré. La création des identifiants de connexion est réservée à l'administrateur (SuperAdmin)."
+      "title": "Demande d'invitation soumise",
+      "subtitle": "La demande a été transmise à l'administrateur système pour validation et envoi de l'invitation.",
+      "pendingStatus": "En attente admin",
+      "adminValidationHint": "Dès validation par l'administrateur système, l'employé recevra un lien d'invitation par email et sa fiche HRM sera créée.",
+      "continue": "Retour à la liste des employés"
     },
     "steps": {
       "identity": "Identité",
@@ -122,6 +123,11 @@
       "categorie": "Catégorie",
       "echelon": "Échelon",
       "departmentCode": "Département (code)",
+      "managerId": "Manager",
+      "managerHint": "Valide les congés de cet employé",
+      "managerNone": "Aucun",
+      "requestedRoleCode": "Fonction métier HRM (optionnel)",
+      "requestedRoleHint": "Un compte cumule EMPLOYEE et au plus une fonction métier.",
       "dateEmbauche": "Date d'embauche",
       "numCnps": "N° CNPS",
       "cnpsTaken": "Ce numéro CNPS est déjà utilisé par un autre employé",
@@ -329,5 +335,19 @@
     "success": "Employé mis à jour",
     "draft": "Brouillon",
     "draftSaved": "Brouillon enregistré"
+  },
+  "invitationRequests": {
+    "title": "Demandes d'invitation en attente",
+    "subtitle": "Demandes en attente de validation par l'administrateur système.",
+    "cancelButton": "Annuler la demande",
+    "statusPending": "En attente de validation",
+    "toastCancelled": "Demande d'invitation annulée.",
+    "dialog": {
+      "title": "Annuler la demande d'invitation",
+      "subtitle": "Collaborateur : {name}",
+      "description": "Cette demande pour {email} passera au statut annulé et aucun email ne sera envoyé.",
+      "keep": "Conserver",
+      "confirm": "Annuler la demande"
+    }
   }
 }

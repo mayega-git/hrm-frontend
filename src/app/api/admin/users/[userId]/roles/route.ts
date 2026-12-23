@@ -2,6 +2,8 @@ import "server-only";
 
 import type { NextRequest } from "next/server";
 
+import { fail } from "@ksm/shared/server/api-response";
+import { assertNoRoleCumulation } from "@ksm/shared/server/admin/exclusive-roles";
 import { requirePermissionRoute } from "@ksm/shared/server/handlers";
 import * as adminApi from "@ksm/shared/server/ksm/modules/admin";
 
@@ -31,6 +33,20 @@ export async function POST(
       scopeType?: string;
       scopeId?: string | null;
     };
+    const roles = await adminApi.listRoles(session);
+    const targetRole = roles.find((r) => r.id === body.roleId);
+    if (!targetRole) {
+      return fail(404, "NOT_FOUND", "Unknown role");
+    }
+    const cumulationConflict = await assertNoRoleCumulation({
+      userId,
+      targetRole,
+      session,
+      roles,
+    });
+    if (cumulationConflict) {
+      return cumulationConflict;
+    }
     const data = await adminApi.assignRole(userId, body, session);
     return Response.json({ ok: true, data }, { status: 201 });
   });

@@ -58,6 +58,7 @@ type FormValues = {
   categorie: string;
   echelon: string;
   departmentCode: string;
+  managerId: string;
   situationMatrimoniale: "" | MaritalStatus;
   modePaiement: "" | PaymentChannel;
   compteBancaire: string;
@@ -87,6 +88,29 @@ export function EmployeeEditForm({ employeeId }: { employeeId: string }) {
     staleTime: 0,
   });
   const e = employeeQuery.data;
+
+  /* ── Load active employees for manager selection ─────────────────── */
+  const employeesListQuery = useQuery({
+    queryKey: ["hrm", "employees", "list"],
+    queryFn: () => apiFetch<EmployeeResponse[]>("/api/hrm/employees"),
+  });
+  const managerOptions = React.useMemo(() => {
+    const active = (employeesListQuery.data ?? []).filter(
+      (emp) => emp.status === "ACTIVE" && emp.id !== employeeId,
+    );
+    if (e?.managerId && !active.some((emp) => emp.id === e.managerId)) {
+      const existing = (employeesListQuery.data ?? []).find((emp) => emp.id === e.managerId);
+      return [
+        existing ?? {
+          id: e.managerId,
+          matricule: e.managerId.slice(0, 8),
+          actorDisplayName: null,
+        },
+        ...active,
+      ];
+    }
+    return active;
+  }, [employeesListQuery.data, employeeId, e?.managerId]);
 
   /* ── Load current personal info (marital status) ─────────────────── */
   const personalInfoQuery = useQuery({
@@ -127,6 +151,7 @@ export function EmployeeEditForm({ employeeId }: { employeeId: string }) {
       categorie: savedDraft?.categorie ?? "11",
       echelon: savedDraft?.echelon ?? "A",
       departmentCode: savedDraft?.departmentCode ?? "",
+      managerId: savedDraft?.managerId ?? "",
       situationMatrimoniale: savedDraft?.situationMatrimoniale ?? "",
       modePaiement: savedDraft?.modePaiement ?? "",
       compteBancaire: savedDraft?.compteBancaire ?? "",
@@ -146,6 +171,7 @@ export function EmployeeEditForm({ employeeId }: { employeeId: string }) {
         categorie: String(e.categorie),
         echelon: e.echelon ?? "A",
         departmentCode: e.departmentCode ?? "",
+        managerId: e.managerId ?? "",
         situationMatrimoniale: normalizeMaritalStatus(personalInfoQuery.data?.situationMatrimoniale),
         modePaiement: (e.modePaiement as PaymentChannel) ?? "",
         compteBancaire: e.compteBancaire ?? "",
@@ -158,6 +184,9 @@ export function EmployeeEditForm({ employeeId }: { employeeId: string }) {
         "situationMatrimoniale",
         normalizeMaritalStatus(personalInfoQuery.data?.situationMatrimoniale),
       );
+      if (savedDraft.managerId === undefined && e.managerId) {
+        setValue("managerId", e.managerId);
+      }
     }
   }, [e, personalInfoQuery.isLoading, personalInfoQuery.data, reset, setValue, savedDraft]);
 
@@ -207,8 +236,7 @@ export function EmployeeEditForm({ employeeId }: { employeeId: string }) {
           compteBancaire: isBank && v.compteBancaire ? v.compteBancaire.trim() : undefined,
           numMobileMoney: isMobile ? v.numMobileMoney.trim() || undefined : undefined,
           operateurMm: isMobile ? v.operateurMm || undefined : undefined,
-          // preserve existing managerId — backend would nullify it otherwise
-          managerId: e?.managerId ?? undefined,
+          managerId: v.managerId.trim() || (e?.managerId && employeesListQuery.isLoading ? e.managerId : null),
         },
       });
 
@@ -377,6 +405,23 @@ export function EmployeeEditForm({ employeeId }: { employeeId: string }) {
                       placeholder="Ex. ENG, FIN, RH…"
                       maxLength={50}
                     />
+                  </Field>
+
+                  {/* Manager */}
+                  <Field
+                    label={tCreate("fields.managerId")}
+                    hint={tCreate("fields.managerHint")}
+                  >
+                    <select {...register("managerId")} className={SELECT_CLS}>
+                      <option value="">{tCreate("fields.managerNone")}</option>
+                      {managerOptions.map((mgr) => (
+                        <option key={mgr.id} value={mgr.id}>
+                          {mgr.actorDisplayName
+                            ? `${mgr.actorDisplayName} (${mgr.matricule})`
+                            : mgr.matricule}
+                        </option>
+                      ))}
+                    </select>
                   </Field>
 
                   {/* Situation matrimoniale */}

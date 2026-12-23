@@ -1,0 +1,11 @@
+import { setRequestLocale } from "next-intl/server";
+
+import { MissionDetail } from "@/components/missions/mission-detail";
+
+export default async function ManagerMissionDetailPage({
+  params,
+}: PageProps<"/[locale]/manager/mission-orders/[missionOrderId]">) {
+  const { locale, missionOrderId } = await params;
+  setRequestLocale(locale);
+  return <MissionDetail missionOrderId={missionOrderId} />;
+}

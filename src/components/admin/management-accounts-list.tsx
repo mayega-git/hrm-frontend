@@ -123,7 +123,7 @@ export function ManagementAccountsList() {
         title={tAcc("title")}
         subtitle={tAcc("subtitle")}
         actions={
-          <Link href="/admin/users/new">
+          <Link href="/admin/role-assignments">
             <Button>
               <Plus className="h-4 w-4" />
               {tAcc("new")}

@@ -1,7 +1,7 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
-import { Check, Copy, Eye, EyeOff, Info, Loader2, Plus, Trash2 } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Check, Info, Loader2, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
@@ -13,32 +13,25 @@ import { Card, CardContent } from "@ksm/shared/components/ui/card";
 import { Dialog } from "@ksm/shared/components/ui/dialog";
 import { Field, Input, Label } from "@ksm/shared/components/ui/input";
 import { SectionTitle } from "@ksm/shared/components/ui/section-title";
+import { clientEnv } from "@ksm/shared/env";
 import { Link, useRouter } from "@ksm/shared/i18n/navigation";
 import { apiFetch, BffApiError } from "@ksm/shared/lib/api-client";
 import { cn } from "@ksm/shared/lib/utils";
 import type {
+  EmployeeInvitationRequestResponse,
+  EmployeeResponse,
   MobileOperator,
   PaymentChannel,
 } from "@ksm/shared/server/ksm/modules/employees";
 
 const DRAFT_KEY = "hrm:employee-draft";
 
-type CreatedEmployeeResult = {
-  employeeId: string;
-  matricule: string;
-  login?: {
-    userId: string;
-    username: string;
-    email: string;
-    temporaryPassword: string;
-    rolesAssigned: number;
-    welcomeMailSent: boolean;
-    welcomeMailProvider: string;
-  };
-  /** Login skipped on purpose: caller is not a tenant admin (SuperAdmin provisions logins). */
-  loginSkipped?: "forbidden";
-  warnings: string[];
-};
+type CreatedEmployeeResult =
+  | {
+      mode: "PENDING_ADMIN_VALIDATION";
+      request: EmployeeInvitationRequestResponse;
+    }
+  | { mode: "ACCOUNT_NOT_FOUND"; email: string };
 
 const SELECT_CLS =
   "w-full rounded-[11px] border border-line bg-white px-3.5 py-[11px] text-[13.5px] text-ink shadow-xs-brand outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-500/12";
@@ -248,6 +241,8 @@ type FormValues = {
   categorie: string;
   echelon: string;
   departmentCode: string;
+  managerId: string;
+  requestedRoleCode: string;
   modePaiement: "" | PaymentChannel;
   compteBancaire: string;
   numMobileMoney: string;
@@ -269,8 +264,18 @@ export function EmployeeCreateForm() {
   const tErrors = useTranslations("errors");
   const router = useRouter();
 
-  const [createdResult, setCreatedResult] = React.useState<CreatedEmployeeResult | null>(null);
+  const [createdResult, setCreatedResult] = React.useState<Extract<CreatedEmployeeResult, { mode: "PENDING_ADMIN_VALIDATION" }> | null>(null);
+  const [accountRequiredEmail, setAccountRequiredEmail] = React.useState<string | null>(null);
   const [cnpsState, setCnpsState] = React.useState<"idle" | "checking" | "available" | "taken">("idle");
+
+  const employeesQuery = useQuery({
+    queryKey: ["hrm", "employees", "list"],
+    queryFn: () => apiFetch<EmployeeResponse[]>("/api/hrm/employees"),
+  });
+  const activeManagers = React.useMemo(
+    () => (employeesQuery.data ?? []).filter((emp) => emp.status === "ACTIVE"),
+    [employeesQuery.data],
+  );
 
   const savedDraft = React.useMemo<Partial<FormValues> | null>(() => {
     if (typeof window === "undefined") return null;
@@ -306,6 +311,8 @@ export function EmployeeCreateForm() {
       categorie: savedDraft?.categorie ?? "11",
       echelon: savedDraft?.echelon ?? "A",
       departmentCode: savedDraft?.departmentCode ?? "",
+      managerId: savedDraft?.managerId ?? "",
+      requestedRoleCode: savedDraft?.requestedRoleCode ?? "",
       modePaiement: savedDraft?.modePaiement ?? "",
       compteBancaire: savedDraft?.compteBancaire ?? "",
       numMobileMoney: savedDraft?.numMobileMoney ?? "",
@@ -350,6 +357,7 @@ export function EmployeeCreateForm() {
 
   const mutation = useMutation({
     mutationFn: async (v: FormValues) => {
+      setAccountRequiredEmail(null);
       const result = await apiFetch<CreatedEmployeeResult>(
         "/api/hrm/employees",
         {
@@ -363,11 +371,13 @@ export function EmployeeCreateForm() {
             nationality: v.nationality.trim() || undefined,
             birthDate: v.birthDate || undefined,
             situationMatrimoniale: v.situationMatrimoniale || undefined,
-            numCnps: v.numCnps.trim() || undefined,
+            numCnps: v.numCnps.trim(),
             categorie: Number(v.categorie),
             echelon: v.echelon.trim() || undefined,
             dateEmbauche: v.dateEmbauche,
             departmentCode: v.departmentCode.trim() || undefined,
+            managerId: v.managerId.trim() || undefined,
+            requestedRoleCode: v.requestedRoleCode || null,
             modePaiement: v.modePaiement || undefined,
             compteBancaire: isBank && v.compteBancaire ? v.compteBancaire.trim() : undefined,
             numMobileMoney: isMobile ? v.numMobileMoney.trim() || undefined : undefined,
@@ -387,12 +397,21 @@ export function EmployeeCreateForm() {
       return result;
     },
     onSuccess: (result) => {
+      if (result.mode === "ACCOUNT_NOT_FOUND") {
+        // Pas de compte Yowyob : on signale (carte d'information), on garde le brouillon, rien n'est cree.
+        setAccountRequiredEmail(result.email);
+        return;
+      }
       try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
-      toast.success(tCreate("success") + " · " + result.matricule);
+      toast.success(tCreate("credentials.title"));
       setCreatedResult(result);
     },
-    onError: (cause) => {
+    onError: (cause, variables) => {
       if (cause instanceof BffApiError) {
+        if (cause.errorCode === "EMPLOYEE_ACCOUNT_REQUIRED") {
+          setAccountRequiredEmail(variables.email.trim().toLowerCase());
+          return;
+        }
         toast.error(cause.message);
       } else {
         toast.error(tErrors("unknown"));
@@ -494,10 +513,12 @@ export function EmployeeCreateForm() {
                 >
                   <div className="relative">
                     <Input
-                      {...register("numCnps")}
+                      {...register("numCnps", {
+                        required: tErrors("fieldRequired"),
+                        onBlur: (e) => checkCnps(e.target.value),
+                      })}
                       placeholder="110428937H"
                       maxLength={13}
-                      onBlur={(e) => checkCnps(e.target.value)}
                     />
                     {cnpsState === "checking" && (
                       <span className="absolute right-3 top-1/2 -translate-y-1/2">
@@ -554,6 +575,33 @@ export function EmployeeCreateForm() {
                     placeholder="Ex. ENG, FIN, RH…"
                     maxLength={50}
                   />
+                </Field>
+                <Field
+                  label={tCreate("fields.managerId")}
+                  hint={tCreate("fields.managerHint")}
+                >
+                  <select {...register("managerId")} className={SELECT_CLS}>
+                    <option value="">{tCreate("fields.managerNone")}</option>
+                    {activeManagers.map((mgr) => (
+                      <option key={mgr.id} value={mgr.id}>
+                        {mgr.actorDisplayName
+                          ? `${mgr.actorDisplayName} (${mgr.matricule})`
+                          : mgr.matricule}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field
+                  label={tCreate("fields.requestedRoleCode")}
+                  hint={tCreate("fields.requestedRoleHint")}
+                >
+                  <select {...register("requestedRoleCode")} className={SELECT_CLS}>
+                    <option value="">{tCreate("roles.EMPLOYEE_ONLY")}</option>
+                    <option value="MANAGER">{tCreate("roles.MANAGER")}</option>
+                    <option value="HR_ADMIN">{tCreate("roles.HR_ADMIN")}</option>
+                    <option value="HR_DIRECTOR">{tCreate("roles.HR_DIRECTOR")}</option>
+                    <option value="PAYROLL_MANAGER">{tCreate("roles.PAYROLL_MANAGER")}</option>
+                  </select>
                 </Field>
               </div>
             </CardContent>
@@ -725,11 +773,29 @@ export function EmployeeCreateForm() {
 
       </div>
 
-      {/* Credentials modal — shown after successful creation */}
+      {accountRequiredEmail && (
+        <div className="mt-6 flex items-start gap-3 rounded-[14px] border border-warning-300 bg-warning-50 px-5 py-4 text-[13px] text-warning-900">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-warning-700" />
+          <div className="space-y-1.5">
+            <p className="font-semibold">{tCreate("noAccount.title")}</p>
+            <p>{tCreate("noAccount.description", { email: accountRequiredEmail })}</p>
+            <a
+              href={clientEnv.NEXT_PUBLIC_CREATE_ACCOUNT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex font-semibold text-teal-700 underline hover:text-teal-900"
+            >
+              {tCreate("noAccount.linkLabel")}
+            </a>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation modal — shown after submitting invitation request */}
       {createdResult && (
-        <CredentialsModal
+        <InvitationSubmittedModal
           result={createdResult}
-          onContinue={() => router.push(`/employees/${createdResult.employeeId}`)}
+          onContinue={() => router.push("/employees")}
         />
       )}
 
@@ -761,26 +827,17 @@ export function EmployeeCreateForm() {
   );
 }
 
-/* ── CredentialsModal ───────────────────────────────────────────────── */
+/* ── InvitationSubmittedModal ─────────────────────────────────────── */
 
-function CredentialsModal({
+function InvitationSubmittedModal({
   result,
   onContinue,
 }: {
-  result: CreatedEmployeeResult;
+  result: Extract<CreatedEmployeeResult, { mode: "PENDING_ADMIN_VALIDATION" }>;
   onContinue: () => void;
 }) {
   const tCreate = useTranslations("employees.create");
-  const { login, loginSkipped, matricule, warnings } = result;
-  const [showPassword, setShowPassword] = React.useState(false);
-  const [copiedField, setCopiedField] = React.useState<"username" | "password" | null>(null);
-
-  function copy(value: string, field: "username" | "password") {
-    navigator.clipboard.writeText(value).then(() => {
-      setCopiedField(field);
-      setTimeout(() => setCopiedField(null), 2000);
-    });
-  }
+  const { request } = result;
 
   return (
     <Dialog
@@ -795,155 +852,26 @@ function CredentialsModal({
         </Button>
       }
     >
-      {/* Matricule */}
-      <div className="mb-4 flex items-center justify-between rounded-[11px] bg-bg-dim px-4 py-3">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-4">
-            {tCreate("credentials.matricule")}
-          </p>
-          <p className="mt-0.5 font-mono-tabular text-[15px] font-bold text-ink">{matricule}</p>
-        </div>
-      </div>
-
-      {login ? (
-        <div className="space-y-3">
-          {/* Username */}
-          <CredentialRow
-            label={tCreate("credentials.username")}
-            value={login.username}
-            copied={copiedField === "username"}
-            onCopy={() => copy(login.username, "username")}
-            tCreate={tCreate}
-          />
-
-          {/* Password */}
-          <div className="rounded-[11px] border border-line bg-white px-4 py-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-4">
-              {tCreate("credentials.password")}
-            </p>
-            <div className="mt-1.5 flex items-center gap-2">
-              <span className="flex-1 font-mono-tabular text-[14px] font-semibold text-ink">
-                {showPassword ? login.temporaryPassword : "•".repeat(login.temporaryPassword.length)}
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                className="text-ink-3 hover:text-ink"
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-              <button
-                type="button"
-                onClick={() => copy(login.temporaryPassword, "password")}
-                className="text-ink-3 hover:text-orange-600"
-              >
-                {copiedField === "password" ? (
-                  <Check className="h-4 w-4 text-success-600" />
-                ) : (
-                  <Copy className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-            <p className="mt-1.5 text-[11.5px] text-ink-4">{tCreate("credentials.passwordHint")}</p>
-          </div>
-
-          {/* Email status */}
-          <div
-            className={cn(
-              "flex items-center gap-2 rounded-[11px] px-4 py-3 text-[12.5px]",
-              login.welcomeMailSent
-                ? "bg-success-50 text-success-700"
-                : "bg-warning-50 text-warning-700",
-            )}
-          >
-            {login.welcomeMailSent ? (
-              <Check className="h-3.5 w-3.5 shrink-0" />
-            ) : (
-              <span className="shrink-0 text-[14px]">⚠</span>
-            )}
-            {login.welcomeMailSent
-              ? tCreate("credentials.emailSent")
-              : tCreate("credentials.emailFailed")}
-          </div>
-
-          {/* Warnings */}
-          {warnings.length > 0 && (
-            <div className="rounded-[11px] border border-warning-200 bg-warning-50 px-4 py-3">
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-warning-700">
-                {tCreate("credentials.warnings")}
-              </p>
-              <ul className="space-y-1">
-                {warnings.map((w, i) => (
-                  <li key={i} className="text-[12px] text-warning-700">
-                    · {w}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      ) : loginSkipped === "forbidden" ? (
-        <div className="flex items-start gap-2 rounded-[11px] border border-info-500/30 bg-info-50 px-4 py-3 text-[12.5px] text-info-600">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      <div className="space-y-3">
+        <div className="flex items-center justify-between rounded-[11px] bg-bg-dim px-4 py-3">
           <div>
-            <p className="font-semibold">{tCreate("credentials.loginByAdminTitle")}</p>
-            <p className="mt-0.5">{tCreate("credentials.loginByAdminHint")}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-4">
+              {tCreate("fields.email")}
+            </p>
+            <p className="mt-0.5 font-mono-tabular text-[14px] font-semibold text-ink">
+              {request.email}
+            </p>
           </div>
+          <span className="rounded-full bg-warning-50 px-2.5 py-1 text-[11.5px] font-semibold text-warning-700">
+            {tCreate("credentials.pendingStatus")}
+          </span>
         </div>
-      ) : (
-        <div className="space-y-3">
-          {warnings.length > 0 ? (
-            <div className="rounded-[11px] border border-warning-200 bg-warning-50 px-4 py-3">
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-warning-700">
-                {tCreate("credentials.noLoginTitle")}
-              </p>
-              <ul className="space-y-1">
-                {warnings.map((w, i) => (
-                  <li key={i} className="text-[12.5px] text-warning-700">
-                    · {w}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 text-[11.5px] text-warning-600">
-                {tCreate("credentials.noLoginHint")}
-              </p>
-            </div>
-          ) : (
-            <p className="text-[13px] text-ink-3">{tCreate("credentials.noLogin")}</p>
-          )}
-        </div>
-      )}
-    </Dialog>
-  );
-}
 
-function CredentialRow({
-  label,
-  value,
-  copied,
-  onCopy,
-  tCreate,
-}: {
-  label: string;
-  value: string;
-  copied: boolean;
-  onCopy: () => void;
-  tCreate: ReturnType<typeof useTranslations<"employees.create">>;
-}) {
-  return (
-    <div className="rounded-[11px] border border-line bg-white px-4 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-4">{label}</p>
-      <div className="mt-1.5 flex items-center gap-2">
-        <span className="flex-1 font-mono-tabular text-[14px] text-ink">{value}</span>
-        <button type="button" onClick={onCopy} className="text-ink-3 hover:text-orange-600">
-          {copied ? (
-            <Check className="h-4 w-4 text-success-600" />
-          ) : (
-            <Copy className="h-4 w-4" />
-          )}
-        </button>
+        <div className="rounded-[11px] border border-line bg-white px-4 py-3 text-[13px] text-ink-2">
+          <p>{tCreate("credentials.adminValidationHint")}</p>
+        </div>
       </div>
-    </div>
+    </Dialog>
   );
 }
 

@@ -29,6 +29,8 @@ const serverSchema = z.object({
 const clientSchema = z.object({
   NEXT_PUBLIC_APP_NAME: z.string().default("KSM HRM"),
   NEXT_PUBLIC_APP_URL: z.string().url(),
+  NEXT_PUBLIC_CREATE_ACCOUNT_URL: z.string().url().default("https://auth-dev.yowyob.com/"),
+  NEXT_PUBLIC_PAYROLL_APP_URL: z.string().url().optional(),
   NEXT_PUBLIC_DEFAULT_CURRENCY: z.string().default("XAF"),
   NEXT_PUBLIC_DEFAULT_LOCALE: z.enum(["fr", "en"]).default("fr"),
   NEXT_PUBLIC_SUPPORTED_LOCALES: z.string().default("fr,en"),

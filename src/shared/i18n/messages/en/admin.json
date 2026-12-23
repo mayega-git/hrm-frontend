@@ -44,7 +44,7 @@
     "summary": {
       "title": "Management functions",
       "coverage": "{assigned} assigned of {total}",
-      "rule": "One holder per function, except Manager and Recruiter"
+      "rule": "One holder per function (except Manager and Recruiter) · at most one function per account"
     },
     "scope": {
       "SYSTEM": "System",
@@ -59,6 +59,7 @@
     "assign": "Assign",
     "reassign": "Reassign",
     "vacate": "Vacate",
+    "noEligibleAccount": "Not assignable: every account already holds another function.",
     "capabilities": "Capabilities",
     "hideCapabilities": "Hide capabilities",
     "provisioned": "Roles provisioned",
@@ -108,7 +109,8 @@
       "confirm": "Confirm assignment",
       "searchPlaceholder": "Search an account…",
       "noAccounts": "No account found.",
-      "current": "Current holder"
+      "current": "Current holder",
+      "cumulationForbidden": "Cannot combine · already holds: {function}"
     }
   },
   "organization": {
@@ -222,39 +224,42 @@
     }
   },
   "employeeAccess": {
-    "title": "Employee access",
-    "subtitle": "Provision a login for each employee record.",
-    "hint": "The temporary password is shown only once. The employee will have to change it on first login.",
-    "empty": "No employee records yet.",
-    "hasLogin": "Access created",
-    "noLogin": "No access",
+    "title": "Employee invitations & access",
+    "subtitle": "Validate HR invitation requests and track organization memberships.",
+    "hint": "Each collaborator must already hold a yowauth account. Validation sends the email invitation and creates the HRM employee record.",
+    "requestsTitle": "Requests awaiting validation",
+    "requestsEmpty": "No pending invitation requests.",
+    "membershipsTitle": "Organization invitations & members",
+    "noAccountBanner": "No yowauth account found for {email}. Ask the employee to create one, then retry.",
+    "empty": "No invitations yet.",
     "columns": {
       "employee": "Employee",
-      "status": "Status",
-      "login": "Access"
+      "role": "Role",
+      "login": "Status"
+    },
+    "statuses": {
+      "PENDING": "Pending acceptance",
+      "ACTIVE": "Active",
+      "REMOVED": "Removed"
     },
     "actions": {
-      "provision": "Create access"
+      "approveAndInvite": "Validate & invite",
+      "reject": "Reject",
+      "resend": "Resend",
+      "cancel": "Cancel"
     },
-    "provision": {
-      "title": "Create a login access",
-      "subtitle": "A temporary password will be generated for {name}.",
-      "successHint": "Access created for {name}. Share this password with them just once.",
-      "emailLabel": "Login email address",
-      "emailPlaceholder": "first.last@company.com",
-      "emailInvalid": "Invalid email address.",
-      "submit": "Create access",
-      "done": "Done",
-      "copy": "Copy",
-      "copied": "Copied",
-      "copyError": "Unable to copy to clipboard."
+    "toasts": {
+      "approved": "Invitation sent and employee record created.",
+      "rejected": "Request rejected.",
+      "resent": "Invitation re-sent by email.",
+      "cancelled": "Invitation cancelled."
     }
   },
   "managementAccounts": {
     "title": "Management accounts",
-    "subtitle": "Privileged accounts not tied to an employee (AdminRH, Payroll Manager). You provision them and hand over their credentials to the right person.",
-    "new": "Create a management account",
-    "employeeHint": "Employee accounts are not created here: the AdminRH creates them, and each employee receives their credentials by email.",
+    "subtitle": "Accounts holding a management function. No account is created here: assign roles to already invited members.",
+    "new": "Assign a role",
+    "employeeHint": "No accounts are created on this platform. Invite the employee first, then assign their business function in Roles & access.",
     "empty": "No management account yet.",
     "loadError": "Failed to load management accounts.",
     "columns": {

@@ -88,6 +88,7 @@ export function RoleAssignments() {
       queryClient.invalidateQueries({ queryKey: ["admin", "role-assignments"] });
       setDialogRole(null);
     },
+    onError: (cause) => toast.error(cause instanceof BffApiError ? cause.message : tErrors("unknown")),
   });
 
   const provision = useMutation({
@@ -104,6 +105,18 @@ export function RoleAssignments() {
     label: t(`functions.${code}.title`),
     description: t(`functions.${code}.description`),
   });
+
+  const heldFunctionsByUserId = useMemo(() => {
+    const map = new Map<string, FunctionRow[]>();
+    for (const fn of data?.functions ?? []) {
+      for (const h of fn.holders) {
+        const list = map.get(h.userId) ?? [];
+        list.push(fn);
+        map.set(h.userId, list);
+      }
+    }
+    return map;
+  }, [data?.functions]);
 
   const assignedCount = data?.functions.filter((f) => f.holders.length > 0).length ?? 0;
   const totalFunctions = data?.functions.length ?? 0;
@@ -167,6 +180,8 @@ export function RoleAssignments() {
               <FunctionCard
                 key={fn.roleId}
                 fn={fn}
+                accounts={data.accounts}
+                heldFunctionsByUserId={heldFunctionsByUserId}
                 label={functionLabel(fn.code).label}
                 description={functionLabel(fn.code).description}
                 onAssign={() => setDialogRole(fn)}
@@ -184,6 +199,8 @@ export function RoleAssignments() {
         <ReassignDialog
           fn={dialogRole}
           accounts={data?.accounts ?? []}
+          heldFunctionsByUserId={heldFunctionsByUserId}
+          functionLabelForCode={(code) => functionLabel(code).label}
           onClose={() => setDialogRole(null)}
           onConfirm={(userId) => mutation.mutate({ roleId: dialogRole.roleId, userId })}
           pending={mutation.isPending}
@@ -196,6 +213,8 @@ export function RoleAssignments() {
 
 function FunctionCard({
   fn,
+  accounts,
+  heldFunctionsByUserId,
   label,
   description,
   onAssign,
@@ -203,6 +222,8 @@ function FunctionCard({
   vacatePending,
 }: {
   fn: FunctionRow;
+  accounts: Account[];
+  heldFunctionsByUserId: Map<string, FunctionRow[]>;
   label: string;
   description: string;
   onAssign: () => void;
@@ -213,6 +234,14 @@ function FunctionCard({
   const [showCaps, setShowCaps] = useState(false);
   const holder = fn.holders[0];
   const conflict = !fn.multiple && fn.holders.length > 1;
+  const heldByCurrent = new Set(fn.holders.map((h) => h.userId));
+  const hasEligibleAccount = accounts.some((a) => {
+    if (fn.multiple && heldByCurrent.has(a.id)) return false;
+    if (!fn.multiple && holder?.userId === a.id) return false;
+    const held = heldFunctionsByUserId.get(a.id) ?? [];
+    return !held.some((other) => other.code !== fn.code);
+  });
+  const assignBlocked = !holder && accounts.length > 0 && !hasEligibleAccount;
 
   return (
     <Card className="h-full">
@@ -306,6 +335,7 @@ function FunctionCard({
             size="sm"
             className="flex-1"
             onClick={onAssign}
+            disabled={assignBlocked}
           >
             <UserCog className="h-3.5 w-3.5" />
             {holder && !fn.multiple ? t("reassign") : t("assign")}
@@ -317,6 +347,9 @@ function FunctionCard({
             </Button>
           )}
         </div>
+        {assignBlocked && (
+          <p className="mt-2 text-[11.5px] text-warning-600">{t("noEligibleAccount")}</p>
+        )}
       </CardContent>
     </Card>
   );
@@ -325,6 +358,8 @@ function FunctionCard({
 function ReassignDialog({
   fn,
   accounts,
+  heldFunctionsByUserId,
+  functionLabelForCode,
   onClose,
   onConfirm,
   pending,
@@ -332,6 +367,8 @@ function ReassignDialog({
 }: {
   fn: FunctionRow;
   accounts: Account[];
+  heldFunctionsByUserId: Map<string, FunctionRow[]>;
+  functionLabelForCode: (code: string) => string;
   onClose: () => void;
   onConfirm: (userId: string) => void;
   pending: boolean;
@@ -390,24 +427,38 @@ function ReassignDialog({
           <p className="py-8 text-center text-[13px] text-ink-3">{t("dialog.noAccounts")}</p>
         ) : (
           filtered.map((a) => {
-            const isSelected = selected === a.id;
+            const conflicting = (heldFunctionsByUserId.get(a.id) ?? []).find(
+              (other) => other.code !== fn.code,
+            );
+            const isBlocked = Boolean(conflicting);
+            const isSelected = !isBlocked && selected === a.id;
             const isCurrent = currentHolderId === a.id;
             return (
               <button
                 key={a.id}
                 type="button"
-                onClick={() => setSelected(a.id)}
+                disabled={isBlocked}
+                onClick={() => !isBlocked && setSelected(a.id)}
                 className={cn(
                   "flex w-full items-center gap-3 rounded-[12px] border px-3 py-2.5 text-left transition-all",
-                  isSelected
-                    ? "border-orange-400 bg-orange-50/60 ring-2 ring-orange-500/15"
-                    : "border-line bg-white hover:border-line-strong",
+                  isBlocked
+                    ? "cursor-not-allowed border-line bg-bg-soft/60 opacity-60"
+                    : isSelected
+                      ? "border-orange-400 bg-orange-50/60 ring-2 ring-orange-500/15"
+                      : "border-line bg-white hover:border-line-strong",
                 )}
               >
                 <Avatar name={a.username} size="sm" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[13px] font-semibold text-ink">{a.username}</div>
                   <div className="truncate text-[11.5px] text-ink-3">{a.email}</div>
+                  {conflicting && (
+                    <div className="mt-0.5 text-[11px] font-medium text-warning-600">
+                      {t("dialog.cumulationForbidden", {
+                        function: functionLabelForCode(conflicting.code),
+                      })}
+                    </div>
+                  )}
                 </div>
                 {isCurrent && <Badge tone="success">{t("dialog.current")}</Badge>}
                 {isSelected && !isCurrent && <Check className="h-4 w-4 shrink-0 text-orange-500" />}

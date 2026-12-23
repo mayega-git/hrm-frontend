@@ -53,6 +53,26 @@ export const ERROR_CODES: Record<string, ErrorCodeDescriptor> = {
     i18nKey: "activeContractExists",
     actions: [{ kind: "toast", severity: "warning" }],
   },
+  ROLE_CUMULATION_FORBIDDEN: {
+    i18nKey: "roleCumulationForbidden",
+    actions: [{ kind: "toast", severity: "error" }],
+  },
+  EMPLOYEE_ACCOUNT_REQUIRED: {
+    i18nKey: "employeeAccountRequired",
+    actions: [{ kind: "toast", severity: "error" }],
+  },
+  DUPLICATE_CNPS: {
+    i18nKey: "duplicateCnps",
+    actions: [{ kind: "toast", severity: "error" }],
+  },
+  DUPLICATE_INVITATION_REQUEST: {
+    i18nKey: "duplicateInvitationRequest",
+    actions: [{ kind: "toast", severity: "warning" }],
+  },
+  INVITATION_REQUEST_NOT_FOUND: {
+    i18nKey: "invitationRequestNotFound",
+    actions: [{ kind: "toast", severity: "warning" }],
+  },
   VALIDATION_ERROR: {
     i18nKey: "validationError",
     actions: [{ kind: "toast", severity: "error" }],

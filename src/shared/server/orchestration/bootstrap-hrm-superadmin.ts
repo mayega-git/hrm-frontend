@@ -1,6 +1,8 @@
 import "server-only";
 
+import { normalizeRoleCode } from "@ksm/shared/lib/roles";
 import type { AppSession } from "@ksm/shared/lib/types/auth";
+import { checkRoleCumulation } from "@ksm/shared/server/admin/exclusive-roles";
 import { logger } from "@ksm/shared/server/logger";
 import * as adminApi from "@ksm/shared/server/ksm/modules/admin";
 
@@ -64,7 +66,7 @@ function ownedPermissions(session: AppSession): Set<string> {
 
 /** True if the session already proves a finished HRM bootstrap. */
 function alreadyHasHrmAdmin(session: AppSession): boolean {
-  const codes = new Set(session.user.roles ?? []);
+  const codes = new Set((session.user.roles ?? []).map(normalizeRoleCode));
   if (HRM_PRIVILEGED_ROLE_CODES.some((code) => codes.has(code))) return true;
   return ownedPermissions(session).has(HRM_MARKER_PERMISSION);
 }
@@ -142,7 +144,19 @@ export async function ensureHrmSuperAdmin(session: AppSession): Promise<Bootstra
       } else {
         const existing = await adminApi.listUserRoles(session.user.userId, session);
         const alreadyAssigned = existing.some((a) => a.roleId === superAdmin.id);
-        if (!alreadyAssigned) {
+        const roleById = new Map(roles.map((r) => [r.id, r]));
+        const existingCodes = [
+          ...(session.user.roles ?? []),
+          ...existing
+            .map((a) => roleById.get(a.roleId)?.code)
+            .filter((c): c is string => Boolean(c)),
+        ];
+        const cumulation = checkRoleCumulation(existingCodes, superAdmin.code);
+        if (!alreadyAssigned && !cumulation.allowed) {
+          warnings.push(
+            `Cannot self-assign ${superAdmin.code}: user already holds ${cumulation.existingFunctionCode}.`,
+          );
+        } else if (!alreadyAssigned) {
           const { scope, scopeId } = scopeBinding(superAdmin.scopeType, organizationId);
           await adminApi.assignRole(
             session.user.userId,

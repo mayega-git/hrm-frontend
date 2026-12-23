@@ -44,7 +44,7 @@
     "summary": {
       "title": "Fonctions de gestion",
       "coverage": "{assigned} attribuée(s) sur {total}",
-      "rule": "Un seul titulaire par fonction, sauf Manager et Recruteur"
+      "rule": "Un seul titulaire par fonction (sauf Manager et Recruteur) · au plus une fonction par compte"
     },
     "scope": {
       "SYSTEM": "Système",
@@ -59,6 +59,7 @@
     "assign": "Attribuer",
     "reassign": "Réattribuer",
     "vacate": "Libérer",
+    "noEligibleAccount": "Non attribuable : tous les comptes occupent déjà une autre fonction.",
     "capabilities": "Capacités",
     "hideCapabilities": "Masquer les capacités",
     "provisioned": "Rôles provisionnés",
@@ -108,7 +109,8 @@
       "confirm": "Confirmer l'attribution",
       "searchPlaceholder": "Rechercher un compte…",
       "noAccounts": "Aucun compte trouvé.",
-      "current": "Titulaire actuel"
+      "current": "Titulaire actuel",
+      "cumulationForbidden": "Cumul interdit · occupe déjà : {function}"
     }
   },
   "organization": {
@@ -222,39 +224,42 @@
     }
   },
   "employeeAccess": {
-    "title": "Accès employés",
-    "subtitle": "Provisionnez un identifiant de connexion pour chaque fiche employé.",
-    "hint": "Le mot de passe temporaire est affiché une seule fois. L'employé devra le changer à sa première connexion.",
-    "empty": "Aucune fiche employé pour l'instant.",
-    "hasLogin": "Accès créé",
-    "noLogin": "Sans accès",
+    "title": "Invitations & accès employés",
+    "subtitle": "Validez les demandes d'invitation soumises par les RH et suivez les rattachements à l'organisation.",
+    "hint": "Chaque collaborateur doit déjà avoir un compte yowauth. La validation déclenche l'invitation par email et crée la fiche employé HRM.",
+    "requestsTitle": "Demandes en attente de validation",
+    "requestsEmpty": "Aucune demande d'invitation en attente.",
+    "membershipsTitle": "Invitations et membres de l'organisation",
+    "noAccountBanner": "Aucun compte yowauth trouvé pour {email}. Demandez à l'employé de créer son compte puis relancez.",
+    "empty": "Aucune invitation pour l'instant.",
     "columns": {
       "employee": "Employé",
-      "status": "Statut",
-      "login": "Accès"
+      "role": "Rôle",
+      "login": "Statut"
+    },
+    "statuses": {
+      "PENDING": "En attente d'acceptation",
+      "ACTIVE": "Actif",
+      "REMOVED": "Retiré"
     },
     "actions": {
-      "provision": "Créer l'accès"
+      "approveAndInvite": "Valider et inviter",
+      "reject": "Refuser",
+      "resend": "Renvoyer",
+      "cancel": "Annuler"
     },
-    "provision": {
-      "title": "Créer un accès de connexion",
-      "subtitle": "Un mot de passe temporaire sera généré pour {name}.",
-      "successHint": "Accès créé pour {name}. Communiquez-lui ce mot de passe une seule fois.",
-      "emailLabel": "Adresse email de connexion",
-      "emailPlaceholder": "prenom.nom@entreprise.com",
-      "emailInvalid": "Adresse email invalide.",
-      "submit": "Créer l'accès",
-      "done": "Terminer",
-      "copy": "Copier",
-      "copied": "Copié",
-      "copyError": "Impossible de copier dans le presse-papiers."
+    "toasts": {
+      "approved": "Invitation envoyée et fiche employé créée.",
+      "rejected": "Demande refusée.",
+      "resent": "Invitation renvoyée par email.",
+      "cancelled": "Invitation annulée."
     }
   },
   "managementAccounts": {
     "title": "Comptes de gestion",
-    "subtitle": "Comptes privilégiés non liés à un employé (AdminRH, Gestionnaire de paie). Vous les provisionnez et transmettez leurs identifiants à la personne concernée.",
-    "new": "Créer un compte de gestion",
-    "employeeHint": "Les comptes des employés ne se créent pas ici : c'est l'AdminRH qui les crée, et chaque employé reçoit ses identifiants par email.",
+    "subtitle": "Comptes disposant d'une fonction de gestion. Aucun compte n'est créé ici : attribuez les fonctions aux membres déjà invités.",
+    "new": "Attribuer un rôle",
+    "employeeHint": "Aucun compte n'est créé sur cette plateforme. Invitez d'abord le collaborateur, puis attribuez sa fonction métier dans Rôles et accès.",
     "empty": "Aucun compte de gestion pour l'instant.",
     "loadError": "Impossible de charger les comptes de gestion.",
     "columns": {

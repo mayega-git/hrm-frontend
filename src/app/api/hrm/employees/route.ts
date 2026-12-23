@@ -7,7 +7,7 @@ import { hasPermission } from "@ksm/shared/server/permissions";
 import * as employeesApi from "@ksm/shared/server/ksm/modules/employees";
 import * as payrollEmployeesApi from "@ksm/shared/server/ksm/modules/payroll-employees";
 import {
-  createEmployeeOrchestrated,
+  initiateEmployeeInvitationRequest,
   type CreateEmployeeOrchestratedInput,
 } from "@ksm/shared/server/orchestration/create-employee";
 
@@ -35,9 +35,15 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  return requirePermissionRoute("hrm:employee:create", async (session) => {
-    const body = (await request.json()) as CreateEmployeeOrchestratedInput;
-    const result = await createEmployeeOrchestrated(body, session);
-    return Response.json({ ok: true, data: result }, { status: 201 });
-  });
+  return requirePermissionRoute(
+    ["hrm:employee:create", "hrm:recruitment:create"],
+    async (session) => {
+      const body = (await request.json()) as CreateEmployeeOrchestratedInput;
+      const result = await initiateEmployeeInvitationRequest(body, session);
+      return Response.json(
+        { ok: true, data: result },
+        { status: result.mode === "ACCOUNT_NOT_FOUND" ? 200 : 201 },
+      );
+    },
+  );
 }

@@ -137,7 +137,7 @@ const EMPLOYEE_SECTIONS: NavSection[] = [
 ];
 
 // ──────────────────────────────────────────────────────────────────────────────
-// HR ADMIN — full operational scope (includes former DRH, Manager, Recruiter)
+// HR ADMIN — full operational scope (includes former Directeur des Ressources Humaines, Manager, Recruiter)
 // ──────────────────────────────────────────────────────────────────────────────
 const HR_ADMIN_SECTIONS: NavSection[] = [
   {
@@ -678,6 +678,21 @@ const MANAGER_SECTIONS: NavSection[] = [
 // ──────────────────────────────────────────────────────────────────────────────
 // SUPER ADMIN / ORG ADMIN — company administration (system, not day-to-day HR)
 // ──────────────────────────────────────────────────────────────────────────────
+/**
+ * The HR modules, offered to the system administrator for consultation: same screens, no write
+ * right. The employee directory moves aside because {@code /employees} validates invitations here.
+ */
+const CONSULTATION_SECTIONS: NavSection[] = HR_ADMIN_SECTIONS.map((section) => ({
+  ...section,
+  items: section.items
+    .filter((item) => item.href !== "/dashboard" && item.href !== "/medical")
+    .map((item) => ({
+      ...item,
+      permission: undefined,
+      href: item.href === "/employees" ? "/directory" : item.href,
+    })),
+})).filter((section) => section.items.length > 0);
+
 const ADMIN_SECTIONS: NavSection[] = [
   {
     items: [{ href: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard }],
@@ -690,6 +705,10 @@ const ADMIN_SECTIONS: NavSection[] = [
       { href: "/role-assignments", labelKey: "nav.roleAssignments", icon: ShieldCheck },
       { href: "/audit", labelKey: "nav.audit", icon: Target },
     ],
+  },
+  ...CONSULTATION_SECTIONS,
+  {
+    items: [{ href: "/profile", labelKey: "nav.profile", icon: UserCog }],
   },
 ];
 

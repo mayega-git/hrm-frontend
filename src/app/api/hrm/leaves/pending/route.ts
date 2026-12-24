@@ -6,7 +6,7 @@ import { requirePermissionRoute } from "@ksm/shared/server/handlers";
 import * as leavesApi from "@ksm/shared/server/ksm/modules/leaves";
 
 export async function GET(request: NextRequest) {
-  return requirePermissionRoute("hrm:leave:approve", async (session) => {
+  return requirePermissionRoute(["hrm:leave:approve", "tenant:admin"], async (session) => {
     const sp = request.nextUrl.searchParams;
     const data = await leavesApi.listPendingLeaves(
       session,

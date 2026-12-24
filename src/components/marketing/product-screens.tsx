@@ -56,7 +56,7 @@ function Initials({ children, tone }: { children: string; tone: string }) {
 const EMP_ROWS = [
   { i: "AN", tone: "bg-grad-orange", name: "Awa Njoya", mat: "MU-0142", dept: "Finance" },
   { i: "JK", tone: "bg-grad-blue", name: "Jean Kamga", mat: "MU-0088", dept: "Opérations" },
-  { i: "MT", tone: "bg-grad-violet", name: "Marie Tchoulé", mat: "MU-0203", dept: "RH" },
+  { i: "MT", tone: "bg-grad-violet", name: "Marie Tchoulé", mat: "MU-0203", dept: "Ressources Humaines" },
   { i: "PE", tone: "bg-grad-teal", name: "Paul Eyenga", mat: "MU-0117", dept: "Commercial" },
 ];
 

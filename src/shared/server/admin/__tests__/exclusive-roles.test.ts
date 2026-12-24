@@ -106,7 +106,7 @@ describe("checkBatchRoleCumulation & assertNoRoleCumulation", () => {
   });
 
   it("returns 409 ROLE_CUMULATION_FORBIDDEN on conflict and null when allowed", async () => {
-    const roles = [makeRole("EMPLOYEE"), makeRole("HR_ADMIN", "Administrateur RH"), makeRole("HR_DIRECTOR", "Directeur des RH")];
+    const roles = [makeRole("EMPLOYEE"), makeRole("HR_ADMIN", "Administrateur des Ressources Humaines"), makeRole("HR_DIRECTOR", "Directeur des Ressources Humaines")];
     const assignments: AdministrationUserRoleAssignment[] = [
       {
         id: "assign-1",

@@ -29,7 +29,7 @@ import { Field, Input, Label, Textarea } from "@ksm/shared/components/ui/input";
 import { WorkflowStepper, type WorkflowStep } from "@ksm/shared/components/ui/workflow-stepper";
 import { useCan } from "@ksm/shared/hooks/use-can";
 import { Link } from "@ksm/shared/i18n/navigation";
-import { clientEnv } from "@ksm/shared/env";
+import { createAccountUrl } from "@ksm/shared/env";
 import { apiFetch, BffApiError } from "@ksm/shared/lib/api-client";
 import { formatDateTime } from "@ksm/shared/lib/format";
 import { applicationStatusTone, interviewResultTone } from "@ksm/shared/lib/recruitment-status";
@@ -746,12 +746,12 @@ function ConvertDialog({
               Aucun compte yowauth n&apos;est associe a ce candidat. Demandez au candidat de creer son compte puis reessayez.
             </p>
             <a
-              href={clientEnv.NEXT_PUBLIC_CREATE_ACCOUNT_URL}
+              href={createAccountUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-1 inline-flex font-semibold text-teal-700 underline"
             >
-              {clientEnv.NEXT_PUBLIC_CREATE_ACCOUNT_URL}
+              {createAccountUrl}
             </a>
           </div>
         )}

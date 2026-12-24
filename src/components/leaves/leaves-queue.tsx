@@ -3,6 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock, Loader2, Search, XCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
+
+import { useCan } from "@ksm/shared/hooks/use-can";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -42,6 +44,7 @@ export function LeavesQueue() {
   const tDetail = useTranslations("leaves.detail");
   const tEmpType = useTranslations("employees.leaveType");
   const tErrors = useTranslations("errors");
+  const canApprove = useCan("hrm:leave:approve");
   const router = useRouter();
   const queryClient = useQueryClient();
   const { session } = useSession();
@@ -303,7 +306,7 @@ export function LeavesQueue() {
                         <Badge tone={leaveStatusTone(l.status)}>{t(`status.${l.status}`)}</Badge>
                       </td>
                       <td className="px-5 py-3">
-                        {l.status === "PENDING" ? (
+                        {canApprove && l.status === "PENDING" ? (
                           <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                             <Button
                               type="button"

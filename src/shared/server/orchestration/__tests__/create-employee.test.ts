@@ -90,7 +90,7 @@ describe("create-employee invitation orchestration", () => {
     ]);
   });
 
-  it("initiates pending invitation request for HR/DRH", async () => {
+  it("initiates pending invitation request for HR/Directeur des Ressources Humaines", async () => {
     mocks.createEmployeeInvitationRequest.mockResolvedValue({
       id: "req-1",
       status: "PENDING_ADMIN_VALIDATION",

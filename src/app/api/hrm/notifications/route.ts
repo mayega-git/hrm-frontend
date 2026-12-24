@@ -9,7 +9,7 @@ import { findMyEmployee } from "@ksm/shared/server/orchestration/find-my-employe
  * In-app notification counts driven from real KSM data:
  *   - pendingAcceptance : mission orders awaiting the current employee's decision
  *   - declined          : mission orders the current user (manager) needs to amend
- *   - expensesToApprove : expense reports SUBMITTED, awaiting the accountant/DAF
+ *   - expensesToApprove : expense reports SUBMITTED, awaiting the accountant/Directeur Administratif et Financier
  * Each bucket is zero for users that lack the underlying permission.
  */
 export async function GET() {

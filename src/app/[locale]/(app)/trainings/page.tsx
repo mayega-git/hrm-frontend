@@ -12,7 +12,7 @@ export default async function TrainingsIndexPage({ params }: PageProps<"/[locale
   const session = await readSession();
   if (!session) redirect("/login");
 
-  // DRH / manager / admin → catalog view. Plain employee → /mine.
+  // Directeur des Ressources Humaines / manager / admin → catalog view. Plain employee → /mine.
   const canRead = hasPermission(session, "hrm:training:read");
   const canManage = hasPermission(session, ["hrm:training:manage", "hrm:training:create"]);
   if (canRead && !canManage) redirect("/trainings/mine");

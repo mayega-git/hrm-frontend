@@ -10,15 +10,17 @@ import { apiFetch, BffApiError } from "@ksm/shared/lib/api-client";
 import { formatDateTime } from "@ksm/shared/lib/format";
 import type { AdministrationAudit } from "@ksm/shared/server/ksm/modules/admin";
 
+type AuditEntry = AdministrationAudit & { summary: string; actorName: string };
+
 export function AuditLog() {
   const t = useTranslations("admin");
   const tAudit = useTranslations("admin.audit");
   const { data, isLoading, error } = useQuery({
     queryKey: ["admin", "audit"],
-    queryFn: () => apiFetch<AdministrationAudit[]>("/api/admin/audit?limit=100"),
+    queryFn: () => apiFetch<AuditEntry[]>("/api/admin/audit?limit=100"),
   });
 
-  const columns: Column<AdministrationAudit>[] = [
+  const columns: Column<AuditEntry>[] = [
     {
       key: "when",
       header: tAudit("columns.when"),
@@ -29,32 +31,14 @@ export function AuditLog() {
       ),
     },
     {
-      key: "action",
-      header: tAudit("columns.action"),
-      cell: (a) => <span className="font-mono-tabular text-ink">{a.action}</span>,
-    },
-    {
-      key: "target",
-      header: tAudit("columns.target"),
-      cell: (a) => (
-        <span className="font-mono-tabular text-[12px] text-ink-3">
-          {a.targetType}{a.targetId ? `/${a.targetId.slice(0, 8)}` : ""}
-        </span>
-      ),
+      key: "what",
+      header: tAudit("columns.what"),
+      cell: (a) => <span className="text-[13px] font-semibold text-ink">{a.summary}</span>,
     },
     {
       key: "actor",
       header: tAudit("columns.actor"),
-      cell: (a) => (
-        <span className="font-mono-tabular text-[12px] text-ink-3">
-          {a.actorUserId ? a.actorUserId.slice(0, 8) : "system"}
-        </span>
-      ),
-    },
-    {
-      key: "details",
-      header: tAudit("columns.details"),
-      cell: (a) => <span className="text-[12.5px] text-ink-3">{a.payloadSummary ?? "—"}</span>,
+      cell: (a) => <span className="break-all text-[12.5px] text-ink-3">{a.actorName}</span>,
     },
   ];
 

@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "KSM HRM",
     short_name: "KSM HRM",
-    description: "Plateforme RH multi-tenant — KSM HRM",
+    description: "Plateforme des Ressources Humaines multi-tenant — KSM HRM",
     id: "/?app=hrm",
     start_url: "/",
     scope: "/",

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileBadge, FileText, Loader2, Stethoscope, Upload } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { useCan } from "@ksm/shared/hooks/use-can";
 import { toast } from "sonner";
 
 import { Button } from "@ksm/shared/components/ui/button";
@@ -39,6 +40,7 @@ function humanSize(bytes: number): string {
 
 export function EmployeeDocuments({ employeeId }: { employeeId: string }) {
   const tOv = useTranslations("employees.detail.overview");
+  const canUpload = useCan("hrm:employee:update");
   const tCat = useTranslations("employees.detail.overview.documentCategories");
   const tErrors = useTranslations("errors");
   const queryClient = useQueryClient();
@@ -95,25 +97,27 @@ export function EmployeeDocuments({ employeeId }: { employeeId: string }) {
     <>
       <div className="mb-3 flex items-center justify-between">
         <div className="text-[14px] font-bold tracking-tight text-ink">{tOv("documents")}</div>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={mutation.isPending}
-        >
-          {mutation.isPending ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              {tOv("documentsUploading")}
-            </>
-          ) : (
-            <>
-              <Upload className="h-3.5 w-3.5" />
-              {tOv("documentsUpload")}
-            </>
-          )}
-        </Button>
+        {canUpload && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={mutation.isPending}
+          >
+            {mutation.isPending ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                {tOv("documentsUploading")}
+              </>
+            ) : (
+              <>
+                <Upload className="h-3.5 w-3.5" />
+                {tOv("documentsUpload")}
+              </>
+            )}
+          </Button>
+        )}
         <input
           ref={fileInputRef}
           type="file"

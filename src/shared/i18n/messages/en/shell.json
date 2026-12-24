@@ -23,9 +23,10 @@
     "operations": "Operations"
   },
   "nav": {
+    "profile": "My profile",
     "administration": "Administration",
     "agencies": "Agencies & sites",
-    "analytics": "HR Analytics",
+    "analytics": "Human Resources Analytics",
     "audit": "Audit log",
     "budget": "Training budget",
     "compliance": "Compliance",
@@ -92,8 +93,8 @@
   "workspaces": {
     "employee": "Employee space",
     "manager": "Team management",
-    "hr-admin": "HR administration",
-    "hr-director": "HR direction",
+    "hr-admin": "Human Resources administration",
+    "hr-director": "Human Resources direction",
     "payroll-manager": "Payroll management",
     "doctor": "Occupational health",
     "controller": "Management control",

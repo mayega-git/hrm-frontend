@@ -57,7 +57,7 @@
   },
   "create": {
     "title": "Inviter un employé",
-    "subtitle": "Initialisation RH d'un nouveau collaborateur · crée une demande d'invitation sur l'organisation",
+    "subtitle": "Initialisation des Ressources Humaines d'un nouveau collaborateur · crée une demande d'invitation sur l'organisation",
     "sections": {
       "admin": "Identification administrative",
       "paiement": "Mode de paiement du salaire",
@@ -78,7 +78,7 @@
       "bonASavoirTitle": "Bon à savoir",
       "bonASavoirText": "Le collaborateur doit disposer d'un compte yowauth existant. L'administrateur système validera ensuite votre demande pour envoyer le lien d'invitation et créer la fiche employé.",
       "etapesTitle": "Étapes du processus",
-      "etape1": "1 · Saisie RH / DRH",
+      "etape1": "1 · Saisie par les Ressources Humaines / Directeur des Ressources Humaines",
       "etape2": "2 · Validation Admin",
       "etape3": "3 · Invitation email",
       "etape4": "4 · Acceptation"
@@ -93,7 +93,7 @@
     "roles": {
       "EMPLOYEE_ONLY": "Employé uniquement",
       "MANAGER": "Manager d'équipe",
-      "HR_ADMIN": "Administrateur RH",
+      "HR_ADMIN": "Administrateur des Ressources Humaines",
       "HR_DIRECTOR": "Directeur des ressources humaines",
       "PAYROLL_MANAGER": "Responsable paie"
     },
@@ -106,7 +106,7 @@
     },
     "steps": {
       "identity": "Identité",
-      "hr": "RH",
+      "hr": "Ressources Humaines",
       "compensation": "Rémunération",
       "summary": "Récapitulatif"
     },
@@ -153,7 +153,8 @@
     },
     "submit": "Créer l'employé",
     "success": "Employé créé",
-    "summaryEmail": "Email"
+    "summaryEmail": "Email",
+    "invited": "Invitation envoyée"
   },
   "detail": {
     "payrollReadiness": {

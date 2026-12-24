@@ -57,7 +57,7 @@
   },
   "create": {
     "title": "Invite an employee",
-    "subtitle": "HR onboarding request for a new team member · initiates an organization invitation",
+    "subtitle": "Human Resources onboarding request for a new team member · initiates an organization invitation",
     "sections": {
       "admin": "Administrative identification",
       "paiement": "Salary payment method",
@@ -78,7 +78,7 @@
       "bonASavoirTitle": "Good to know",
       "bonASavoirText": "The employee must already have a yowauth account. The system administrator validates your request to send the invitation email and create the HRM record.",
       "etapesTitle": "Process steps",
-      "etape1": "1 · HR / DRH request",
+      "etape1": "1 · Human Resources / Human Resources Director request",
       "etape2": "2 · Admin validation",
       "etape3": "3 · Email invitation",
       "etape4": "4 · Acceptance"
@@ -93,8 +93,8 @@
     "roles": {
       "EMPLOYEE_ONLY": "Employee only",
       "MANAGER": "Team manager",
-      "HR_ADMIN": "HR administrator",
-      "HR_DIRECTOR": "HR director",
+      "HR_ADMIN": "Human Resources administrator",
+      "HR_DIRECTOR": "Human Resources director",
       "PAYROLL_MANAGER": "Payroll manager"
     },
     "credentials": {
@@ -106,7 +106,7 @@
     },
     "steps": {
       "identity": "Identity",
-      "hr": "HR",
+      "hr": "Human Resources",
       "compensation": "Compensation",
       "summary": "Review"
     },
@@ -153,7 +153,8 @@
     },
     "submit": "Create employee",
     "success": "Employee created",
-    "summaryEmail": "Email"
+    "summaryEmail": "Email",
+    "invited": "Invitation sent"
   },
   "detail": {
     "payrollReadiness": {

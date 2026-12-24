@@ -48,7 +48,7 @@ export function SupervisionDashboard() {
   });
   const auditQ = useQuery({
     queryKey: ["admin", "audit", "recent"],
-    queryFn: () => apiFetch<AdministrationAudit[]>("/api/admin/audit?limit=8"),
+    queryFn: () => apiFetch<Array<AdministrationAudit & { summary: string; actorName: string }>>("/api/admin/audit?limit=8"),
   });
   // Headcount is best-effort: a super admin without the HRM read perimeter gets a 403 → show "—".
   const invitationsQ = useQuery({
@@ -183,13 +183,8 @@ export function SupervisionDashboard() {
                 {(auditQ.data ?? []).map((a) => (
                   <li key={a.id} className="flex items-start gap-3 py-2.5">
                     <div className="min-w-0 flex-1">
-                      <div className="font-mono-tabular text-[12.5px] font-medium text-ink">
-                        {a.action}
-                      </div>
-                      <div className="font-mono-tabular text-[11px] text-ink-3">
-                        {a.targetType}
-                        {a.targetId ? `/${a.targetId.slice(0, 8)}` : ""}
-                      </div>
+                      <div className="text-[12.5px] font-medium text-ink">{a.summary}</div>
+                      <div className="break-all text-[11px] text-ink-3">{a.actorName}</div>
                     </div>
                     <span className="shrink-0 font-mono-tabular text-[11px] text-ink-3">
                       {formatDateTime(a.occurredAt, "fr")}

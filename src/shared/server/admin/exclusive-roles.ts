@@ -16,7 +16,7 @@ import type {
 /**
  * Management functions ("comptes de gestion") that may be held by exactly ONE
  * account at a time. Per the canonical role model the organisation has a single
- * AdminRH and a single Gestionnaire de paie — both non-employee accounts whose
+ * Administrateur des Ressources Humaines and a single Gestionnaire de paie — both non-employee accounts whose
  * credentials the super admin provisions and transmits manually.
  *
  * Plain employees and the SUPER_ADMIN account itself are excluded — the employee

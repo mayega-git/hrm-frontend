@@ -1,6 +1,6 @@
 {
   "landing": {
-    "title": "HR Administration",
+    "title": "Human Resources Administration",
     "subtitle": "Manage access: function assignments, accounts, roles and audit log.",
     "cards": {
       "roleAssignments": {
@@ -17,7 +17,7 @@
       },
       "employeeAccess": {
         "title": "Invitations to validate",
-        "description": "Validate employee invitation requests sent by HR admin and HR director"
+        "description": "Validate employee invitation requests sent by Human Resources admin and Human Resources director"
       }
     }
   },
@@ -74,12 +74,12 @@
     },
     "functions": {
       "HR_ADMIN": {
-        "title": "HR Administrator",
-        "description": "Full operational management of the HR module"
+        "title": "Human Resources Administrator",
+        "description": "Full operational management of the Human Resources module"
       },
       "HR_DIRECTOR": {
-        "title": "HR Director",
-        "description": "HR steering, training, budgets and reviews"
+        "title": "Human Resources Director",
+        "description": "Human Resources steering, training, budgets and reviews"
       },
       "PAYROLL_MANAGER": {
         "title": "Payroll Manager",
@@ -90,7 +90,7 @@
         "description": "Recruitment, applications and onboarding"
       },
       "HR_CONTROLLER": {
-        "title": "HR Controller",
+        "title": "Human Resources Controller",
         "description": "Indicators, reporting and payroll cost control"
       },
       "OCCUPATIONAL_DOCTOR": {
@@ -131,7 +131,7 @@
       "governance": "Governance"
     },
     "bannerTitle": "Source of truth:",
-    "bannerText": "This data is synced across all your HR documents upon saving.",
+    "bannerText": "This data is synced across all your Human Resources documents upon saving.",
     "legalBannerText": "This data appears on your payslips, contracts and tax declarations. Any change takes effect immediately on the next generated documents.",
     "contactBannerText": "The email is normalized to lowercase by organization_core. It is used as a contact identifier in exports and declarations.",
     "uploadLogoLabel": "Click or drag an image (PNG, JPG, SVG · max 2 MB)",
@@ -229,7 +229,7 @@
   },
   "employeeAccess": {
     "title": "Employee invitations & access",
-    "subtitle": "Validate HR invitation requests and track organization memberships.",
+    "subtitle": "Validate Human Resources invitation requests and track organization memberships.",
     "hint": "Each collaborator must already hold a yowauth account. Validation sends the email invitation and creates the HRM employee record.",
     "requestsTitle": "Requests awaiting validation",
     "requestsEmpty": "No pending invitation requests.",
@@ -257,7 +257,8 @@
       "rejected": "Request rejected.",
       "resent": "Invitation re-sent by email.",
       "cancelled": "Invitation cancelled."
-    }
+    },
+    "invite": "Invite an employee"
   },
   "managementAccounts": {
     "title": "Management accounts",
@@ -328,7 +329,17 @@
       "action": "Action",
       "target": "Target",
       "actor": "Actor",
-      "details": "Details"
+      "details": "Details",
+      "what": "What happened"
     }
+  },
+  "profile": {
+    "title": "My profile",
+    "subtitle": "Details of the signed-in account.",
+    "name": "Name",
+    "email": "E-mail address",
+    "roles": "Roles",
+    "organization": "Organization",
+    "changePassword": "Change password"
   }
 }

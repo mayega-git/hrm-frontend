@@ -105,7 +105,7 @@ export function InvitationAcceptView({ token, createAccountUrl }: Props) {
             </div>
             <p className="text-sm text-slate-600">
               Si vous n&apos;avez pas encore de compte yowauth, creez-le d&apos;abord puis demandez a votre
-              administrateur ou responsable RH de renvoyer l&apos;invitation.
+              administrateur ou responsable des Ressources Humaines de renvoyer l&apos;invitation.
             </p>
             <div className="flex flex-col gap-2">
               <a

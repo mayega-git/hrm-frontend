@@ -22,6 +22,10 @@ const serverSchema = z.object({
   EMAIL_FROM: z.string().default("noreply@hrcore.local"),
   EMAIL_REPLY_TO: z.string().optional(),
 
+  // Connexion par le portail Yowyob : les deux sont nécessaires pour se connecter.
+  YOWAUTH_URL: z.preprocess((v) => v || undefined, z.string().url().optional()),
+  YOWAUTH_REDIRECT_URI: z.preprocess((v) => v || undefined, z.string().url().optional()),
+
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
@@ -29,7 +33,6 @@ const serverSchema = z.object({
 const clientSchema = z.object({
   NEXT_PUBLIC_APP_NAME: z.string().default("KSM HRM"),
   NEXT_PUBLIC_APP_URL: z.string().url(),
-  NEXT_PUBLIC_CREATE_ACCOUNT_URL: z.string().url().default("https://auth-dev.yowyob.com/"),
   NEXT_PUBLIC_PAYROLL_APP_URL: z.string().url().optional(),
   NEXT_PUBLIC_DEFAULT_CURRENCY: z.string().default("XAF"),
   NEXT_PUBLIC_DEFAULT_LOCALE: z.enum(["fr", "en"]).default("fr"),
@@ -40,7 +43,16 @@ const isServer = typeof window === "undefined";
 
 const parseServer = () => {
   if (!isServer) return null;
-  const parsed = serverSchema.safeParse(process.env);
+  // Les noms KERNEL_* de la plateforme priment ; KSM_* reste lu (le .env du serveur les utilise).
+  // L'identifiant et la cle forment une paire : ils viennent toujours du meme jeu de noms.
+  const env = process.env;
+  const platformKey = Boolean(env.KERNEL_API_KEY);
+  const parsed = serverSchema.safeParse({
+    ...env,
+    KSM_BASE_URL: env.KERNEL_BASE_URL || env.KSM_BASE_URL,
+    KSM_CLIENT_ID: platformKey ? env.KERNEL_CLIENT_ID : env.KSM_CLIENT_ID,
+    KSM_API_KEY: platformKey ? env.KERNEL_API_KEY : env.KSM_API_KEY,
+  });
   if (!parsed.success) {
     console.error("❌ Invalid server env vars:", parsed.error.flatten().fieldErrors);
     throw new Error("Invalid server environment variables");
@@ -70,3 +82,6 @@ export const SUPPORTED_LOCALES = clientEnv.NEXT_PUBLIC_SUPPORTED_LOCALES.split("
   s.trim(),
 ) as ("fr" | "en")[];
 export const DEFAULT_LOCALE = clientEnv.NEXT_PUBLIC_DEFAULT_LOCALE;
+
+/** « Créer un compte » passe par la route du site, qui ouvre l'inscription sur Yowyob One ID. */
+export const createAccountUrl = `${clientEnv.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/api/auth/sso/start?prompt=create`;

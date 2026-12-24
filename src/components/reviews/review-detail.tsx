@@ -152,7 +152,7 @@ export function ReviewDetail({ reviewId }: { reviewId: string }) {
                 {t("detail.back")}
               </Button>
             </Link>
-            {showLaunch && (
+            {canManage && showLaunch && (
               <Button
                 type="button"
                 onClick={() => setShowStudio(true)}

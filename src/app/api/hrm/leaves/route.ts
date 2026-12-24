@@ -12,7 +12,7 @@ import * as leavesApi from "@ksm/shared/server/ksm/modules/leaves";
  * read and triaged without per-row round-trips.
  */
 export async function GET(request: NextRequest) {
-  return requirePermissionRoute("hrm:leave:approve", async (session) => {
+  return requirePermissionRoute(["hrm:leave:approve", "tenant:admin"], async (session) => {
     const sp = request.nextUrl.searchParams;
     const organizationId = sp.get("organizationId") ?? undefined;
     const agencyId = sp.get("agencyId") ?? undefined;

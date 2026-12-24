@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     default: "KSM HRM",
     template: "%s · KSM HRM",
   },
-  description: "Plateforme RH multi-tenant — KSM HRM",
+  description: "Plateforme des Ressources Humaines multi-tenant — KSM HRM",
 };
 
 export function generateStaticParams() {

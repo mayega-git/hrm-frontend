@@ -25,8 +25,6 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { useSession } from "@ksm/shared/components/providers/session-provider";
-import { ChangePasswordForm } from "@ksm/shared/components/auth/change-password-form";
-import { canSelfServicePassword } from "@ksm/shared/lib/roles";
 import { ProfilePhotoUploader } from "@/components/profile/profile-photo-uploader";
 import { PageHeader } from "@ksm/shared/components/shell/page-header";
 import { Avatar } from "@ksm/shared/components/ui/avatar";
@@ -55,7 +53,7 @@ import type { OrganizationResponse } from "@ksm/shared/server/ksm/modules/organi
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-type Tab = "overview" | "employment" | "skills" | "contact" | "banking" | "family" | "emergency" | "security";
+type Tab = "overview" | "employment" | "skills" | "contact" | "banking" | "family" | "emergency";
 
 type ProfilePayload = {
   employee: EmployeeResponse | null;
@@ -1001,7 +999,6 @@ export function MyProfile() {
 
   // Self-service password change is for employee accounts only; management credentials are handled
   // by the organisation's super admin.
-  const canChangePassword = canSelfServicePassword(session?.user.roles, session?.user.permissions);
 
   const TABS: { id: Tab; label: string }[] = [
     { id: "overview", label: t("tabs.overview") },
@@ -1011,7 +1008,6 @@ export function MyProfile() {
     { id: "banking", label: t("tabs.banking") },
     { id: "family", label: t("tabs.family") },
     { id: "emergency", label: t("tabs.emergency") },
-    ...(canChangePassword ? [{ id: "security" as Tab, label: t("tabs.security") }] : []),
   ];
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["hrm", "profile", "me"] });
@@ -1196,17 +1192,6 @@ export function MyProfile() {
             {tab === "family" && <FamilyTab dependents={data?.dependents ?? []} />}
             {tab === "emergency" && (
               <EmergencyTab contacts={data?.emergencyContacts ?? []} onSaved={invalidate} />
-            )}
-            {tab === "security" && canChangePassword && (
-              <div className="px-6 py-6">
-                <div className="max-w-[440px]">
-                  <h3 className="text-[15px] font-bold tracking-tight text-ink">
-                    {t("security.title")}
-                  </h3>
-                  <p className="mb-5 mt-1 text-[13px] text-ink-3">{t("security.subtitle")}</p>
-                  <ChangePasswordForm embedded forced={false} onSuccess={async () => {}} />
-                </div>
-              </div>
             )}
           </CardContent>
         </Card>

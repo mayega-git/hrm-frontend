@@ -52,7 +52,7 @@ type Account = { id: string; username: string; email: string; status: string };
 
 type Payload = { functions: FunctionRow[]; accounts: Account[] };
 
-// Management functions (AdminRH, Gestionnaire de paie, Médecin du travail).
+// Management functions (Administrateur des Ressources Humaines, Gestionnaire de paie, Médecin du travail).
 const ICONS: Record<string, typeof UserCog> = {
   HR_ADMIN: ShieldCheck,
   PAYROLL_MANAGER: Wallet,

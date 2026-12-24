@@ -13,7 +13,7 @@ import { Card, CardContent } from "@ksm/shared/components/ui/card";
 import { Dialog } from "@ksm/shared/components/ui/dialog";
 import { Field, Input, Label } from "@ksm/shared/components/ui/input";
 import { SectionTitle } from "@ksm/shared/components/ui/section-title";
-import { clientEnv } from "@ksm/shared/env";
+import { createAccountUrl } from "@ksm/shared/env";
 import { Link, useRouter } from "@ksm/shared/i18n/navigation";
 import { apiFetch, BffApiError } from "@ksm/shared/lib/api-client";
 import { cn } from "@ksm/shared/lib/utils";
@@ -257,7 +257,9 @@ type DependentFormValue = {
   lienParente: "" | "SPOUSE" | "CHILD" | "PARENT" | "OTHER";
 };
 
-export function EmployeeCreateForm() {
+/** `direct` : l'administrateur système invite sans demande à approuver, et revient à sa page. */
+export function EmployeeCreateForm({ direct = false }: { direct?: boolean }) {
+  const backHref = direct ? "/admin/employees" : "/employees";
   const t = useTranslations("employees");
   const tCreate = useTranslations("employees.create");
   const tCommon = useTranslations("common");
@@ -358,8 +360,8 @@ export function EmployeeCreateForm() {
   const mutation = useMutation({
     mutationFn: async (v: FormValues) => {
       setAccountRequiredEmail(null);
-      const result = await apiFetch<CreatedEmployeeResult>(
-        "/api/hrm/employees",
+      const result = await apiFetch<CreatedEmployeeResult | { mode: "INVITED"; warnings: string[] }>(
+        direct ? "/api/admin/employees" : "/api/hrm/employees",
         {
           method: "POST",
           body: {
@@ -403,6 +405,13 @@ export function EmployeeCreateForm() {
         return;
       }
       try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+      if (result.mode === "INVITED") {
+        // Invitation envoyée ; ce qui n'a pas suivi (rôle, fiche) est signalé au lieu d'être perdu.
+        toast.success(tCreate("invited"));
+        result.warnings.forEach((warning) => toast.warning(warning));
+        router.push(backHref);
+        return;
+      }
       toast.success(tCreate("credentials.title"));
       setCreatedResult(result);
     },
@@ -780,7 +789,7 @@ export function EmployeeCreateForm() {
             <p className="font-semibold">{tCreate("noAccount.title")}</p>
             <p>{tCreate("noAccount.description", { email: accountRequiredEmail })}</p>
             <a
-              href={clientEnv.NEXT_PUBLIC_CREATE_ACCOUNT_URL}
+              href={createAccountUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex font-semibold text-teal-700 underline hover:text-teal-900"
@@ -795,13 +804,13 @@ export function EmployeeCreateForm() {
       {createdResult && (
         <InvitationSubmittedModal
           result={createdResult}
-          onContinue={() => router.push("/employees")}
+          onContinue={() => router.push(backHref)}
         />
       )}
 
       {/* Footer */}
       <div className="mt-8 flex items-center gap-2 border-t border-line pt-6">
-        <Link href="/employees">
+        <Link href={backHref}>
           <Button type="button" variant="ghost">
             {tCommon("actions.cancel")}
           </Button>

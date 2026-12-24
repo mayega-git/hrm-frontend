@@ -8,7 +8,7 @@ import { findMyEmployee } from "@ksm/shared/server/orchestration/find-my-employe
 
 /** HR Admin: list all training requests (optionally filtered by status). */
 export async function GET(request: NextRequest) {
-  return requirePermissionRoute("hrm:training:manage", async (session) => {
+  return requirePermissionRoute(["hrm:training:manage", "tenant:admin"], async (session) => {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status") as trainingsApi.TrainingRequestStatus | null;
     const organizationId = searchParams.get("organizationId") ?? undefined;
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   });
 }
 
-/** Employee self-service: submit a training request for manager/DRH approval. */
+/** Employee self-service: submit a training request for manager/Directeur des Ressources Humaines approval. */
 export async function POST(request: NextRequest) {
   return requirePermissionRoute("hrm:training:request", async (session) => {
     const employee = await findMyEmployee(session);

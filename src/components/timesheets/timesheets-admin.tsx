@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2, Search, XCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { useCan } from "@ksm/shared/hooks/use-can";
 import { toast } from "sonner";
 
 import { PageHeader } from "@ksm/shared/components/shell/page-header";
@@ -35,6 +36,7 @@ export function TimesheetsAdmin() {
   const tAdmin = useTranslations("timesheets.admin");
   const tDetail = useTranslations("timesheets.detail");
   const tErrors = useTranslations("errors");
+  const canValidate = useCan("hrm:timesheet:validate");
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -249,7 +251,7 @@ export function TimesheetsAdmin() {
                         <Badge tone={timesheetStatusTone(ts.status)}>{t(`status.${ts.status}`)}</Badge>
                       </td>
                       <td className="px-5 py-3">
-                        {ts.status === "SUBMITTED" ? (
+                        {canValidate && ts.status === "SUBMITTED" ? (
                           <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                             <Button type="button" size="sm" disabled={busy} onClick={() => validateMutation.mutate(ts.id)}>
                               {busy && validateMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}

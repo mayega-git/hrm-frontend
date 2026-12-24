@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Info, Loader2, Mail, Send, Trash2, X } from "lucide-react";
+import { Check, Info, Loader2, Mail, Plus, Send, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -13,7 +13,8 @@ import { Badge } from "@ksm/shared/components/ui/badge";
 import { Button } from "@ksm/shared/components/ui/button";
 import { Card, CardContent } from "@ksm/shared/components/ui/card";
 import { Column, DataTable } from "@ksm/shared/components/ui/data-table";
-import { clientEnv } from "@ksm/shared/env";
+import { Link } from "@ksm/shared/i18n/navigation";
+import { createAccountUrl } from "@ksm/shared/env";
 import { apiFetch, BffApiError } from "@ksm/shared/lib/api-client";
 import type {
   EmployeeInvitationRequestResponse,
@@ -259,6 +260,16 @@ export function EmployeeAccessList() {
         breadcrumb={[{ label: "KSM HRM" }, { label: t("title") }]}
         title={t("title")}
         subtitle={t("subtitle")}
+        actions={
+          session?.user.permissions?.some((p) => p.split("#")[0] === "tenant:admin") && (
+            <Link href="/admin/employees/new">
+              <Button>
+                <Plus className="h-4 w-4" />
+                {t("invite")}
+              </Button>
+            </Link>
+          )
+        }
       />
 
       <div className="mb-5 flex items-start gap-2.5 rounded-[14px] border border-line-soft bg-bg-soft/60 px-4 py-3 text-[12.5px] text-ink-2">
@@ -272,12 +283,12 @@ export function EmployeeAccessList() {
           <div className="space-y-1">
             <p className="font-semibold">{t("noAccountBanner", { email: accountRequiredEmail })}</p>
             <a
-              href={clientEnv.NEXT_PUBLIC_CREATE_ACCOUNT_URL}
+              href={createAccountUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex font-semibold text-teal-700 underline"
             >
-              {clientEnv.NEXT_PUBLIC_CREATE_ACCOUNT_URL}
+              {createAccountUrl}
             </a>
           </div>
         </div>

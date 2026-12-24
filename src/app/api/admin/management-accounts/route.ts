@@ -8,9 +8,9 @@ import * as adminApi from "@ksm/shared/server/ksm/modules/admin";
 
 /**
  * A "compte de gestion" — a NON-employee account that holds one of the privileged
- * management functions (AdminRH, Gestionnaire de paie). These are the accounts the
+ * management functions (Administrateur des Ressources Humaines, Gestionnaire de paie). These are the accounts the
  * super admin provisions and whose credentials they transmit manually. Employee
- * accounts (created by the AdminRH) are intentionally excluded.
+ * accounts (created by the Administrateur des Ressources Humaines) are intentionally excluded.
  */
 export type ManagementAccount = {
   id: string;

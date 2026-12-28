@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   addDependent: vi.fn(),
   listRoles: vi.fn(),
   assignRole: vi.fn(),
-  provisionDefaultRoles: vi.fn(),
+  createRole: vi.fn(),
 }));
 
 vi.mock("@ksm/shared/server/ksm/modules/employees", () => ({
@@ -41,7 +41,7 @@ vi.mock("@ksm/shared/server/ksm/modules/employee-profile", () => ({
 vi.mock("@ksm/shared/server/ksm/modules/admin", () => ({
   listRoles: mocks.listRoles,
   assignRole: mocks.assignRole,
-  provisionDefaultRoles: mocks.provisionDefaultRoles,
+  createRole: mocks.createRole,
 }));
 
 vi.mock("@ksm/shared/server/logger", () => ({
@@ -240,14 +240,12 @@ describe("create-employee invitation orchestration", () => {
       expect.objectContaining({ roleId: "r-emp-org" }),
       SESSION,
     );
-    expect(mocks.provisionDefaultRoles).not.toHaveBeenCalled();
+    expect(mocks.createRole).not.toHaveBeenCalled();
   });
 
-  it("provisions the default roles when EMPLOYEE is missing, then invites with its id", async () => {
-    mocks.listRoles
-      .mockResolvedValueOnce([])
-      .mockResolvedValue([{ id: "r-emp-new", code: "EMPLOYEE", name: "Employee" }]);
-    mocks.provisionDefaultRoles.mockResolvedValue({});
+  it("creates the EMPLOYEE role in the organization when it is missing, then invites with its id", async () => {
+    mocks.listRoles.mockResolvedValue([]);
+    mocks.createRole.mockResolvedValue({ id: "r-emp-new", code: "EMPLOYEE", name: "Employee" });
     mocks.checkCnpsAvailability.mockResolvedValue(true);
     mocks.inviteOrganizationEmployee.mockResolvedValue({
       id: "mem-p",
@@ -260,7 +258,13 @@ describe("create-employee invitation orchestration", () => {
     mocks.markInvitationRequestInvited.mockResolvedValue({ id: "req-1", status: "INVITED" });
 
     await executeValidatedEmployeeInvite({ ...BASE_INPUT, requestedRoleCode: undefined }, SESSION);
-    expect(mocks.provisionDefaultRoles).toHaveBeenCalledWith(SESSION);
+    expect(mocks.createRole).toHaveBeenCalledTimes(1);
+    const [body, session] = mocks.createRole.mock.calls[0];
+    expect(session).toBe(SESSION);
+    expect(body).toMatchObject({ code: "EMPLOYEE", scopeType: "ORGANIZATION" });
+    expect(body.permissions).toEqual(expect.arrayContaining(["hrm:employee:read", "hrm:leave:create"]));
+    expect(body.permissions.every((p: string) => p.startsWith("hrm:"))).toBe(true);
+    expect(body.permissions.some((p: string) => /:(approve|manage|terminate|suspend|run)$/.test(p))).toBe(false);
     expect(mocks.inviteOrganizationEmployee).toHaveBeenCalledWith(
       "org-1",
       expect.objectContaining({ roleId: "r-emp-new" }),
@@ -268,9 +272,33 @@ describe("create-employee invitation orchestration", () => {
     );
   });
 
-  it("refuses to invite when the EMPLOYEE role cannot be found, instead of creating a role-less member", async () => {
+  it("re-reads the roles when the creation is refused, and uses the role created concurrently", async () => {
+    mocks.listRoles
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([{ id: "r-emp-race", code: "EMPLOYEE", name: "Employee" }]);
+    mocks.createRole.mockRejectedValue(new Error("409 role already exists"));
+    mocks.checkCnpsAvailability.mockResolvedValue(true);
+    mocks.inviteOrganizationEmployee.mockResolvedValue({
+      id: "mem-r",
+      organizationId: "org-1",
+      userId: "u-alice",
+      actorId: "a-alice",
+      status: "PENDING",
+    });
+    mocks.createEmployee.mockResolvedValue({ id: "emp-r", matricule: "EMP000013", actorId: "a-alice", status: "ACTIVE" });
+    mocks.markInvitationRequestInvited.mockResolvedValue({ id: "req-1", status: "INVITED" });
+
+    await executeValidatedEmployeeInvite({ ...BASE_INPUT, requestedRoleCode: undefined }, SESSION);
+    expect(mocks.inviteOrganizationEmployee).toHaveBeenCalledWith(
+      "org-1",
+      expect.objectContaining({ roleId: "r-emp-race" }),
+      SESSION,
+    );
+  });
+
+  it("refuses to invite when the EMPLOYEE role cannot be found or created, instead of creating a role-less member", async () => {
     mocks.listRoles.mockResolvedValue([]);
-    mocks.provisionDefaultRoles.mockResolvedValue({});
+    mocks.createRole.mockRejectedValue(new Error("403 forbidden"));
     mocks.checkCnpsAvailability.mockResolvedValue(true);
 
     await expect(executeValidatedEmployeeInvite(BASE_INPUT, SESSION)).rejects.toMatchObject({

@@ -96,6 +96,19 @@ export function provisionDefaultRoles(session: AppSession) {
   );
 }
 
+/** Cree un role propre a l'organisation de la session (POST /api/administration/roles). */
+export function createRole(
+  body: {
+    code: string;
+    name: string;
+    scopeType: AdministrationRole["scopeType"];
+    permissions: string[];
+  },
+  session: AppSession,
+) {
+  return callKsm<AdministrationRole>("/api/administration/roles", { method: "POST", body }, { session });
+}
+
 export function listUserRoles(userId: string, session: AppSession) {
   return callKsm<AdministrationUserRoleAssignment[]>(
     `/api/administration/users/${userId}/roles`,

@@ -101,31 +101,6 @@ export function RoleAssignments() {
     onError: (cause) => toast.error(cause instanceof BffApiError ? cause.message : tErrors("unknown")),
   });
 
-  // TEMPORAIRE : bouton de test de la creation du role EMPLOYEE (a retirer avec la route
-  // /api/admin/roles/employee). Affiche le refus du noyau tel quel pour ne pas gaspiller un compte.
-  const createEmployeeRole = useMutation({
-    mutationFn: () =>
-      apiFetch<{ status: "CREATED" | "EXISTS"; roleId: string; code: string }>("/api/admin/roles/employee", {
-        method: "POST",
-      }),
-    onSuccess: (result) => {
-      toast.success(
-        result.status === "CREATED"
-          ? `Role EMPLOYEE cree (${result.roleId}).`
-          : `Role EMPLOYEE deja present (${result.roleId}).`,
-        { duration: 15000 },
-      );
-      queryClient.invalidateQueries({ queryKey: ["admin", "roles"] });
-    },
-    onError: (cause) =>
-      toast.error(
-        cause instanceof BffApiError
-          ? `Creation refusee : ${cause.status} ${cause.errorCode ?? ""} ${cause.message}`
-          : tErrors("unknown"),
-        { duration: 30000 },
-      ),
-  });
-
   const functionLabel = (code: string) => ({
     label: t(`functions.${code}.title`),
     description: t(`functions.${code}.description`),
@@ -152,20 +127,6 @@ export function RoleAssignments() {
         breadcrumb={[{ label: "KSM HRM" }, { label: tAdmin("landing.title") }, { label: t("title") }]}
         title={t("title")}
         subtitle={t("subtitle")}
-        actions={
-          <Button
-            variant="secondary"
-            onClick={() => createEmployeeRole.mutate()}
-            disabled={createEmployeeRole.isPending}
-          >
-            {createEmployeeRole.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <ShieldCheck className="h-4 w-4" />
-            )}
-            Creer le role EMPLOYEE (test)
-          </Button>
-        }
       />
 
       {isLoading ? (

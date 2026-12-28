@@ -8,7 +8,14 @@ import { callKsm } from "@ksm/shared/server/ksm/client";
 import type { LoginResponse } from "@ksm/shared/server/ksm/modules/auth";
 import { completeLogin } from "@ksm/shared/server/login-completion";
 
-import { handleCallback, logoutUrl, startLogin, type PendingLogin, type YowAuthSsoConfig } from "./yowauth-sso";
+import {
+  handleCallback,
+  logoutUrl,
+  SsoError,
+  startLogin,
+  type PendingLogin,
+  type YowAuthSsoConfig,
+} from "./yowauth-sso";
 
 /**
  * Connexion par le portail Yowyob (code d'autorisation + PKCE), contrat login/SSO-CONTRAT.md.
@@ -98,21 +105,54 @@ export async function ssoCallbackRoute(request: NextRequest): Promise<NextRespon
     return response;
   };
 
+  // TEMPORAIRE (SSO-DEBUG) : résumé du retour du portail, rendu dans la console du navigateur par un cookie
+  // lisible côté client (shared/components/auth/sso-debug.tsx). Aucun jeton n'y figure. À retirer après diagnostic.
+  const debug: Record<string, unknown> = { step: "start" };
+  const withDebug = (response: NextResponse) => {
+    response.cookies.set(DEBUG_COOKIE, debugValue(debug), { path: "/", maxAge: 300, httpOnly: false, sameSite: "lax" });
+    return response;
+  };
+
   try {
     const pending = readPending(request.cookies.get(pendingCookie())?.value);
+    debug.pendingCookie = Boolean(pending);
+    debug.step = "token-exchange";
     const tokens = await handleCallback(config, request.nextUrl.searchParams, pending);
+    debug.tokens = {
+      tenantId: tokens.tenantId,
+      organizationId: tokens.organizationId,
+      agencyId: tokens.agencyId ?? null,
+      hasRefresh: Boolean(tokens.refreshToken),
+      claims: describeClaims(tokens.accessToken),
+    };
 
     // Guide /docs/sso, étapes 7 et 8 : le profil se lit sur /api/users/me, puis la session s'ouvre
     // avec les jetons reçus, comme après une connexion classique.
+    debug.step = "users-me";
     const profile = await callKsm<LoginResponse>("/api/users/me", {
       headers: { Authorization: `Bearer ${tokens.accessToken}`, "X-Tenant-Id": tokens.tenantId },
     });
+    debug.profile = {
+      id: profile?.id ?? null,
+      tenantId: profile?.tenantId ?? null,
+      organizations: (profile?.organizations ?? []).map((o) => ({
+        organizationId: o.organizationId,
+        tenantId: o.tenantId,
+        name: o.organizationName,
+        roleCodes: o.roleCodes,
+      })),
+      chosenOrganizationInProfile: (profile?.organizations ?? []).some((o) => o.organizationId === tokens.organizationId),
+      organizationsInChosenTenant: (profile?.organizations ?? []).filter((o) => o.tenantId === tokens.tenantId).length,
+    };
     if (!profile?.id) throw new Error("/api/users/me: profil absent");
 
     // L'organisation choisie sur le portail passe en tête : son nom est celui que l'écran affiche.
     const organizations = [...(profile.organizations ?? [])].sort(
       (a, b) => Number(b.organizationId === tokens.organizationId) - Number(a.organizationId === tokens.organizationId),
     );
+    debug.step = "token-permissions";
+    const authorities = tokenPermissions(tokens.accessToken);
+    debug.step = "complete-login";
     await completeLogin(
       {
         selectedTenantId: tokens.tenantId,
@@ -121,15 +161,65 @@ export async function ssoCallbackRoute(request: NextRequest): Promise<NextRespon
           ...profile,
           organizations,
           accessToken: tokens.accessToken,
-          authorities: tokenPermissions(tokens.accessToken),
+          authorities,
           expiresInSeconds: tokens.expiresIn,
         },
       },
       { refreshToken: tokens.refreshToken ?? undefined, agencyId: tokens.agencyId ?? undefined },
     );
-    return finish("/dashboard");
+    debug.step = "done";
+    return withDebug(finish("/dashboard"));
   } catch (error) {
-    logAuthEvent("sso_callback_failed", { cause: error instanceof Error ? error.message : String(error) });
-    return finish("/login?reason=sso");
+    debug.error = {
+      name: error instanceof Error ? error.name : typeof error,
+      message: error instanceof Error ? error.message : String(error),
+      code: error instanceof SsoError ? error.code : undefined,
+      status: error instanceof SsoError ? error.status : undefined,
+    };
+    logAuthEvent("sso_callback_failed", { step: debug.step, cause: error instanceof Error ? error.message : String(error) });
+    return withDebug(finish("/login?reason=sso"));
+  }
+}
+
+const DEBUG_COOKIE = "sso_debug";
+const DEBUG_MAX_JSON = 3000;
+
+/** TEMPORAIRE (SSO-DEBUG) : le résumé en base64url, allégé par étapes pour tenir dans un cookie. */
+function debugValue(debug: Record<string, unknown>): string {
+  type Light = {
+    tokens?: { claims?: { permissionsSample?: unknown } };
+    profile?: { organizations?: Array<{ roleCodes?: unknown }> };
+  };
+  const light = JSON.parse(JSON.stringify(debug)) as Light;
+  const steps: Array<() => void> = [
+    () => delete light.tokens?.claims?.permissionsSample,
+    () => light.profile?.organizations?.forEach((org) => delete org.roleCodes),
+  ];
+  let json = JSON.stringify(light);
+  for (const step of steps) {
+    if (json.length <= DEBUG_MAX_JSON) break;
+    step();
+    json = JSON.stringify(light);
+  }
+  return Buffer.from(json.slice(0, DEBUG_MAX_JSON), "utf8").toString("base64url");
+}
+
+/** TEMPORAIRE (SSO-DEBUG) : forme du jeton, sans sa valeur. */
+function describeClaims(accessToken: string): Record<string, unknown> {
+  try {
+    const claims = JSON.parse(Buffer.from(accessToken.split(".")[1] ?? "", "base64url").toString("utf8"));
+    const permissions: unknown = claims.permissions;
+    const ids = Object.fromEntries(
+      Object.entries(claims).filter(([key, value]) => /tenant|org|agency|scope/i.test(key) && typeof value !== "object"),
+    );
+    return {
+      keys: Object.keys(claims),
+      ids,
+      permissionsType: Array.isArray(permissions) ? "array" : typeof permissions,
+      permissionsCount: Array.isArray(permissions) ? permissions.length : null,
+      permissionsSample: Array.isArray(permissions) ? permissions.slice(0, 12) : null,
+    };
+  } catch (error) {
+    return { unreadable: error instanceof Error ? error.message : String(error) };
   }
 }

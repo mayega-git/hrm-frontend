@@ -4,6 +4,7 @@ import { setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Toaster } from "sonner";
 
+import { SsoDebug } from "@ksm/shared/components/auth/sso-debug";
 import { QueryProvider } from "@ksm/shared/components/providers/query-provider";
 import { OfflineIndicator } from "@ksm/shared/components/pwa/offline-indicator";
 import { ServiceWorkerRegistrar } from "@ksm/shared/components/pwa/service-worker-registrar";
@@ -42,6 +43,7 @@ export default async function LocaleLayout({
             <Toaster richColors position="top-right" closeButton />
             <OfflineIndicator />
             <ServiceWorkerRegistrar />
+            <SsoDebug />
           </QueryProvider>
         </NextIntlClientProvider>
       </body>

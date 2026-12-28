@@ -1,0 +1,35 @@
+@startuml
+!include ../_style-activite.iuml
+title UC-01 (2/3) : Valider l'invitation et créer la fiche employé
+
+|Administrateur système : Système HRM|
+' second couloir vide : sans lui PlantUML masque l'en-tete du couloir unique
+|vide| <color:white>.</color>
+|Administrateur système : Système HRM|
+start
+:Consulter les invitations à valider;
+if (Valider la demande ?) then (oui)
+else (non)
+  :Rejeter la demande avec un motif;
+  stop
+endif
+if (Numéro CNPS toujours disponible ?) then (oui)
+else (non)
+  :Signaler : CNPS déjà attribué;
+  stop
+endif
+:Envoyer l'invitation à l'organisation
+avec le rôle Employé;
+:Créer la fiche employé (statut Actif)
+avec matricule et manager;
+if (Fiche créée ?) then (oui)
+else (non)
+  :Annuler l'invitation;
+  :Signaler l'échec;
+  stop
+endif
+:Initialiser les soldes de congés
+annuels et de maladie de l'année;
+:Marquer la demande comme invitée;
+stop
+@enduml

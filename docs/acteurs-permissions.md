@@ -7,7 +7,8 @@
 3. **Les permissions `hrm:*` de chaque rôle sont incluses dans celles de `HR_ADMIN`** : le DRH en a 27, l'Admin RH 55.
 4. **Manager et Comptable/DAF ont également leur espace dédié.** Le Manager arrive dans `manager` (E18) et le Comptable (`ACCOUNTANT`) arrive déjà dans `payroll-manager` (via `hrm:payroll:validate` et `accounting:post`). Seul le DRH manquait encore d'espace, désormais `hr-director`. Le rôle `HR_CONTROLLER` est supprimé : ses permissions (consultation globale des domaines RH et KPI) sont intégralement couvertes par `HR_ADMIN`.
 5. **Règle de non-cumul des fonctions métier :** tout compte HRM a le rôle `EMPLOYEE` plus **au plus une** fonction métier HRM (`MANAGEMENT_FUNCTION_CODES` dans `roles.ts` : `HR_ADMIN`, `HR_DIRECTOR`, `ACCOUNTANT`, `PAYROLL_MANAGER`, `OCCUPATIONAL_DOCTOR`, `MANAGER`, `RECRUITER`). `SUPER_ADMIN` est un méta-rôle de plateforme soumis à la même limite pour ses fonctions métier, sans dérogation (y compris à l'amorçage). `EMPLOYEE` est toujours permis. Contrôle appliqué côté serveur Next (`ROLE_CUMULATION_FORBIDDEN`, HTTP 409).
-6. **Un cycle de paie ne peut pas atteindre `PAID`, donc pas être clôturé** (écart E14 côté kernel non déployé).
+6. **Un cycle de paie atteint `PAID` puis `CLOSED`** (correction E14 déployée ; chaîne `validate`, `approve`, `initiate-payment`, `mark-paid`, `close` vérifiée en recette).
+7. **Création d'un employé par invitation.** HRM ne crée plus ni compte, ni mot de passe temporaire, ni e-mail de bienvenue, et l'administrateur ne réinitialise plus les mots de passe. L'Admin RH ou le DRH enregistre une **demande d'invitation** ; l'administrateur système la valide, ce qui envoie l'invitation de l'organisation avec le rôle `EMPLOYEE` et crée la fiche employé. Une adresse sans compte Yowyob est signalée (`ACCOUNT_NOT_FOUND`) sans rien enregistrer.
 
 ## 1. Sources et limites
 
@@ -303,26 +304,30 @@ Pour juger les droits, il faut lire la matrice (§6) rôle par rôle : aucun dro
 
 Les diagrammes sont de **niveau analyse** : ils décrivent le scénario métier du cahier, sans élément d'implémentation ni d'infrastructure. Chaque couloir associe un acteur au système (« Acteur : Système HRM », ou « Système Payroll » pour la paie, UC-06 à UC-08). La permission et les différences constatées dans le code sont indiquées dans le texte, autour de chaque diagramme.
 
-### UC-01 : Créer un employé
-Permission : `hrm:employee:create`. Plateforme : HRM, Admin RH.
+### UC-01 : Créer un employé par invitation
+Permissions : `hrm:employee:create` ou `hrm:recruitment:create` (demande) ; validation réservée à l'administrateur de l'organisation. Plateforme : HRM, Admin RH et DRH (demande), Administrateur système (validation), Yowyob (acceptation).
 
-![UC-01](diagrammes/activite/uc-01-creer-employe.svg)
+![UC-01 (1/3)](diagrammes/activite/uc-01-creer-employe.svg)
 
-Dans le code : le contrat initial est facultatif ; seul `EMPLOYEE_CREATED` est publié ; un profil financier tiers est aussi créé ; un numéro CNPS en double est refusé.
+![UC-01 (2/3)](diagrammes/activite/uc-01-valider-invitation.svg)
+
+![UC-01 (3/3)](diagrammes/activite/uc-01-accepter-invitation.svg)
+
+Dans le code : HRM ne crée plus d'accès (ni compte, ni mot de passe temporaire, ni e-mail de bienvenue, ni événement `EMPLOYEE_CREDENTIALS_ISSUED`). Une adresse sans compte Yowyob renvoie `ACCOUNT_NOT_FOUND` (statut 200) et rien n'est enregistré. La demande (`PENDING_ADMIN_VALIDATION`, `INVITED`, `REJECTED`, `CANCELLED`) est validée par l'administrateur système (`mark-invited`) : l'invitation de l'organisation porte le rôle `EMPLOYEE`, que le noyau attribue à l'acceptation, et la fiche HRM est créée à la validation (l'invitation est annulée si cette création échoue). Le contrat initial est facultatif ; les soldes de congés annuel et maladie de l'année sont initialisés ; seul `EMPLOYEE_CREATED` est publié ; un profil financier tiers est aussi créé ; un numéro CNPS en double est refusé (409 `DUPLICATE_CNPS`). La fonction métier (au plus une, avec `EMPLOYEE`) s'attribue après l'acceptation.
 
 ### UC-02 : Modifier les données RH
 Permission : `hrm:employee:update`. Plateforme : HRM, Admin RH.
 
 ![UC-02](diagrammes/activite/uc-02-modifier-employe.svg)
 
-Dans le code : le statut `TERMINATED` n'est pas vérifié (`Employee.update`), contrairement à la précondition du cahier.
+Dans le code : une fiche `TERMINATED` est refusée en modification (409 `EMPLOYEE_TERMINATED`, corrigé sur la branche `feature/hrm-payroll`, à vérifier après déploiement) ; un corps vide `{}` donne 400.
 
 ### UC-03 : Résilier un employé
 Permission : `hrm:employee:terminate`. Plateforme : HRM, Admin RH.
 
 ![UC-03](diagrammes/activite/uc-03-resilier-employe.svg)
 
-Dans le code : conforme sur le statut et le contrat ; le service ne publie pas d'événement.
+Dans le code : conforme sur le statut et le contrat ; une seconde résiliation est refusée (400 `ILLEGAL_STATE`) ; le service ne publie pas d'événement.
 
 ### UC-04 : Gérer les contrats
 Permissions : `hrm:contract:create`, `hrm:contract:update`. Plateforme : HRM, Admin RH.
@@ -364,21 +369,21 @@ Permission : `hrm:leave:create`. Plateforme : HRM, Employé.
 
 ![UC-09](diagrammes/activite/uc-09-demander-conge.svg)
 
-Dans le code : le solde n'est contrôlé que pour le congé annuel ; le « manager » résolu est **l'employé lui-même** (`ActorCoreHrmActorPort.resolveManager`).
+Dans le code : le solde n'est contrôlé que pour le congé annuel, et une année sans ligne de solde est refusée (400 `INSUFFICIENT_LEAVE_BALANCE`) ; le valideur est le manager de la fiche (`managerId`), et la demande est refusée (400 `ILLEGAL_STATE`, « No manager assigned ») si aucun manager n'est assigné ou s'il est l'employé lui-même (correction E10).
 
 ### UC-10 : Approuver ou rejeter un congé
-Permission : `hrm:leave:approve`. Plateforme : HRM, Admin RH (pas d'écran pour le Manager).
+Permission : `hrm:leave:approve`. Plateforme : HRM, Manager et Admin RH.
 
 ![UC-10](diagrammes/activite/uc-10-traiter-conge.svg)
 
-Dans le code : aucun contrôle d'équipe, tout porteur de la permission décide toute demande ; le rejet ne publie pas d'événement ; le solde n'est débité que pour le congé annuel.
+Dans le code : aucun contrôle d'équipe, tout porteur de la permission décide toute demande (E9) ; une seconde décision est refusée (400 `ILLEGAL_STATE`) ; le rejet ne publie pas d'événement ; le solde n'est débité que pour le congé annuel (16 à 13 jours pour une demande de 3 jours en recette).
 
 ### UC-11 : Demander une avance
 Permission : libre-service. Plateforme : HRM, Employé.
 
 ![UC-11](diagrammes/activite/uc-11-demander-avance.svg)
 
-Dans le code : **le plafond n'est pas contrôlé** (`LoanAdvanceService` calcule le cumul sans l'utiliser).
+Dans le code : le plafond est contrôlé (E15) : une échéance supérieure au tiers du salaire de base est refusée (400 `LOAN_CEILING_EXCEEDED`), de même qu'un cumul d'avances actives au-delà du plafond configuré.
 
 ### UC-12 : Approuver une avance
 Permission : `hrm:loan:approve`. Plateforme : HRM, Admin RH (pas d'écran pour le Comptable).
@@ -399,14 +404,14 @@ Permissions : `hrm:training:request` (salarié), `hrm:training:manage` (décisio
 
 ![UC-14](diagrammes/activite/uc-14-inscription-formation.svg)
 
-Dans le code : le salarié crée une **demande** (`PENDING`) qui doit être approuvée avant l'inscription ; **aucun écran ne permet de l'approuver** ; le Manager n'a pas `training:manage` ; le nombre de places n'est pas contrôlé.
+Dans le code : le salarié crée une **demande** (`PENDING`) qui doit être approuvée avant l'inscription, depuis l'espace Admin RH (E16) ; une seconde demande pour la même formation est refusée (409 `TRAINING_ALREADY_REGISTERED`) ; le Manager n'a pas `training:manage` ; le nombre de places n'est pas contrôlé.
 
 ### UC-15 : Évaluation de performance
 Permissions : `hrm:review:create`, `hrm:review:manage`. Plateforme : HRM, Admin RH.
 
 ![UC-15](diagrammes/activite/uc-15-evaluation.svg)
 
-Dans le code : mêmes statuts que le cahier ; l'identité de l'évaluateur est fournie par le client ; Manager et DRH n'ont pas d'écran.
+Dans le code : mêmes statuts que le cahier ; l'évaluateur est le manager de l'employé, sauf s'il est fourni par le client, et la création est refusée (400) quand aucun manager n'est assigné ; Manager et DRH n'ont pas d'écran.
 
 ## 9. Écarts entre le cahier et le code
 
@@ -438,4 +443,7 @@ K = `KSM_Kernel_Layer`, F = `hrm-payroll`.
 | E22 | **Corrigé** (branche `hrm/payroll`, non commité) : 6 pages remplacent `.includes()` brut par `hasPermission()` | absent | F `expenses/page.tsx`, `expenses/new/page.tsx`, `leaves/page.tsx`, `loans/page.tsx`, `mission-orders/page.tsx`, `mission-orders/new/page.tsx`, `timesheets/page.tsx` | Checks strippent correctement le suffixe `#ORGANIZATION:<uuid>` |
 | E23 | **Corrigé** (branche `hrm/payroll`, non commité) : ucBadge retirés de `PageHeader` et de ~60 composants + clés i18n | §3.3 | F `page-header.tsx`, composants, fichiers i18n | Numéros d'UC ne polluent plus l'interface |
 | E24 | **Corrigé** (branche `hrm/payroll`, non commité) : stepper renommé « Vérif. Admin RH » et « Approbation Comptable » | UC-07 : Comptable | F `payroll-status.ts`, i18n `fr/payroll.json`, `en/payroll.json` | Labels alignés sur le cahier |
+| E25 | **Corrigé** (branche `feature/hrm-payroll`) : HRM ne crée plus d'accès employé ; circuit demande, validation par l'administrateur système, invitation de l'organisation ; réinitialisation de mot de passe par l'administrateur supprimée | UC-01 | K `EmployeeInvitationRequestService`, `EmployeeInvitationRequestController`, table `hrm_employee_invitation_request` (V263 sur le dépôt de déploiement, V305 sur KSM_T) ; F `create-employee.ts`, `employee-access-list.tsx` | Aucun compte ni mot de passe créé par HRM ; migrations V258 à V260, V264 et V266 réservées au développement |
+| E26 | **Corrigé** (commit `8cbfabf`, non déployé) : l'invitation porte le rôle `EMPLOYEE` (`roleId`) ; refus 409 `EMPLOYEE_ROLE_MISSING` si le rôle est introuvable | UC-01 | F `create-employee.ts` | Avant : membre sans rôle (message « Role EMPLOYEE introuvable dans l'organisation ») |
+| E27 | **Corrigé** (branche `feature/hrm-payroll`) : modification d'une fiche `TERMINATED` refusée (409 `EMPLOYEE_TERMINATED`), double demande de formation refusée (409 `TRAINING_ALREADY_REGISTERED`), corps vide refusé (400) sur offres, convocations médicales, ordres de mission, notes de frais et déclarations | UC-02, UC-14 | K `EmployeeService`, `TrainingService`, `HrmExceptionHandler` | Moins d'erreurs 500 et de doublons |
 | E-LOGIN | **Corrigé** (branche `hrm/payroll`, non commité) : comptes multi-organisation obtenaient « not found » / « tenant not found » | Connexion multi-org | F `login/route.ts`, `select-context/route.ts` (hrm + payroll) : le BFF detecte N > 1 orgs via les permissions scopees et redirige vers `/select-context` ; le BFF ne transmet plus l'`organizationId` au kernel `select-context` et configure le workspace dans la session BFF | Connexion multi-org fonctionnelle avec selecteur d'organisation |

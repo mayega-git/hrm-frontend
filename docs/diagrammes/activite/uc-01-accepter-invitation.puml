@@ -1,0 +1,21 @@
+@startuml
+!include ../_style-activite.iuml
+title UC-01 (3/3) : Accepter l'invitation et accéder à son espace
+
+|Employé invité : Système Yowyob|
+start
+:Recevoir l'e-mail d'invitation;
+:Accepter l'invitation;
+:Devenir membre de l'organisation
+avec le rôle Employé;
+|Administrateur système : Système HRM|
+if (Fonction demandée ?) then (oui)
+  :Attribuer la fonction
+  (Admin RH, Manager, ...);
+else (non)
+endif
+|Employé invité : Système Yowyob|
+:Se connecter et accéder
+à son espace;
+stop
+@enduml

@@ -6,6 +6,11 @@ title UC-14 : S'inscrire à une formation
 start
 :Consulter les formations disponibles;
 :Choisir une formation et s'inscrire;
+if (Déjà inscrit ou demande en cours ?) then (non)
+else (oui)
+  :Signaler : inscription déjà demandée;
+  stop
+endif
 :Enregistrer l'inscription (Inscrit);
 :Suivre la formation;
 |DRH : Système HRM|

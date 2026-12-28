@@ -5,6 +5,11 @@ title UC-15 : Réaliser une évaluation de performance
 |Manager / DRH : Système HRM|
 start
 :Choisir l'employé et la période;
+if (Évaluateur ou manager assigné ?) then (oui)
+else (non)
+  :Signaler : aucun manager assigné;
+  stop
+endif
 :Créer le bilan (Brouillon);
 :Définir les objectifs pondérés;
 :Noter l'atteinte des objectifs

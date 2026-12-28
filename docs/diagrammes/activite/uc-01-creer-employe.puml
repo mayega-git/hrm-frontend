@@ -1,35 +1,31 @@
 @startuml
 !include ../_style-activite.iuml
-title UC-01 : Créer un employé
+title UC-01 (1/3) : Demander l'invitation d'un employé
 
-|Admin RH / Recruteur : Système HRM|
+|Admin RH / DRH : Système HRM|
 ' second couloir vide : sans lui PlantUML masque l'en-tete du couloir unique
 |vide| <color:white>.</color>
-|Admin RH / Recruteur : Système HRM|
+|Admin RH / DRH : Système HRM|
 start
-:Choisir la personne à embaucher;
-:Saisir les données RH
-et le contrat initial;
-if (Personne connue ?) then (oui)
+:Saisir l'e-mail, le numéro CNPS,
+la fonction et le manager éventuel;
+if (Compte Yowyob existant ?) then (oui)
 else (non)
-  :Signaler : personne inconnue;
+  :Signaler : compte Yowyob requis
+  (lien de création de compte);
   stop
 endif
-if (Personne déjà employée ?) then (oui)
+if (CNPS, personne ou demande déjà enregistrés ?) then (non)
+else (oui)
   :Signaler : doublon;
   stop
-else (non)
 endif
-if (Données valides ?) then (oui)
+if (Données et manager valides ?) then (oui)
 else (non)
   :Signaler les données invalides;
   stop
 endif
-:Attribuer un matricule;
-:Créer l'employé (statut Actif);
-:Créer le contrat initial;
-:Initialiser les soldes de congés
-annuels et de maladie;
-:Consulter la fiche employé;
+:Enregistrer la demande d'invitation
+(En attente de validation);
 stop
 @enduml

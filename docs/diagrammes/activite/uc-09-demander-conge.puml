@@ -15,6 +15,11 @@ else (non)
   :Signaler : solde insuffisant;
   stop
 endif
+if (Manager assigné, distinct de l'employé ?) then (oui)
+else (non)
+  :Signaler : aucun manager assigné;
+  stop
+endif
 :Désigner le manager comme valideur;
 :Enregistrer la demande (En attente);
 :Informer le manager;

@@ -3,7 +3,8 @@ import "server-only";
 import { HttpError } from "@ksm/shared/lib/types/api";
 import type { AppSession } from "@ksm/shared/lib/types/auth";
 import { logger } from "@ksm/shared/server/logger";
-import { assignRole, listRoles } from "@ksm/shared/server/ksm/modules/admin";
+import { normalizeRoleCode } from "@ksm/shared/lib/roles";
+import { assignRole, listRoles, provisionDefaultRoles } from "@ksm/shared/server/ksm/modules/admin";
 import {
   addDependent,
   cancelEmployeeInvitation,
@@ -103,9 +104,41 @@ export type ValidatedInviteResult = {
   matricule: string;
   invitationStatus: string;
   employee: EmployeeResponse;
-  rolesAssigned: number;
+  /** Role EMPLOYEE porte par l'invitation : le noyau l'attribue quand la personne accepte. */
+  invitationRoleId: string;
   warnings: string[];
 };
+
+const EMPLOYEE_ROLE_CODE = "EMPLOYEE";
+
+/**
+ * Role EMPLOYEE du tenant, a faire porter par l'invitation. Sans `roleId`, le noyau rattache la
+ * personne a l'organisation sans aucun role : son jeton n'a alors aucun droit et la connexion
+ * echoue. Les modeles de roles HRM ne sont crees qu'a la premiere connexion du proprietaire
+ * (etape silencieuse en cas d'echec) : on les (re)cree ici si le role manque, puis on refuse
+ * explicitement plutot que d'inviter quelqu'un qui n'aura aucun acces.
+ */
+async function resolveEmployeeRoleId(session: AppSession): Promise<string> {
+  const find = (roles: Awaited<ReturnType<typeof listRoles>>) =>
+    roles.find((role) => normalizeRoleCode(role.code) === EMPLOYEE_ROLE_CODE);
+
+  let role = find(await listRoles(session));
+  if (!role) {
+    await provisionDefaultRoles(session).catch((cause) => {
+      logger.warn({ cause: String(cause) }, "orchestration.default_roles_provision_failed");
+    });
+    role = find(await listRoles(session));
+  }
+  if (!role) {
+    throw new HttpError({
+      status: 409,
+      errorCode: "EMPLOYEE_ROLE_MISSING",
+      message:
+        "Le role EMPLOYEE est introuvable dans l'organisation : l'invitation n'a pas ete envoyee.",
+    });
+  }
+  return role.id;
+}
 
 function normalizeBusinessRoleCode(code?: string | null): string | null {
   if (!code) return null;
@@ -218,11 +251,13 @@ export async function executeValidatedEmployeeInvite(
     });
   }
 
-  // Temps 2 : envoi de l'invitation via organization-core
+  // Temps 2 : envoi de l'invitation via organization-core, qui porte le role EMPLOYEE
+  const employeeRoleId = await resolveEmployeeRoleId(session);
   const membership = await inviteOrganizationEmployee(
     organizationId,
     {
       email: input.email.trim(),
+      roleId: employeeRoleId,
       matricule: input.matricule?.trim() || null,
     },
     session,
@@ -307,34 +342,33 @@ export async function executeValidatedEmployeeInvite(
     }
   }
 
-  let rolesAssigned = 0;
-  if (membership.userId) {
-    try {
-      const roles = await listRoles(session);
-      const roleCodesToAssign = normalizedRole ? ["EMPLOYEE", normalizedRole] : ["EMPLOYEE"];
-      for (const roleCode of roleCodesToAssign) {
-        const role = roles.find((r) => r.code === roleCode);
+  // Fonction metier demandee (HR_ADMIN, ...) : le noyau n'attribue qu'un role par invitation (EMPLOYEE),
+  // l'attribution directe n'aboutit qu'une fois la personne membre. Au mieux, sinon a faire apres acceptation.
+  if (normalizedRole) {
+    const pendingBusinessRole = `Fonction ${normalizedRole} a attribuer apres l'acceptation de l'invitation.`;
+    if (!membership.userId) {
+      warnings.push(pendingBusinessRole);
+    } else {
+      try {
+        const role = (await listRoles(session)).find((r) => normalizeRoleCode(r.code) === normalizedRole);
         if (!role) {
-          warnings.push(`Role ${roleCode} introuvable dans l'organisation.`);
-          continue;
+          warnings.push(`Role ${normalizedRole} introuvable dans l'organisation.`);
+        } else {
+          await assignRole(
+            membership.userId,
+            {
+              roleId: role.id,
+              scope: `ORGANIZATION:${organizationId}`,
+              scopeType: "ORGANIZATION",
+              scopeId: organizationId,
+            },
+            session,
+          );
         }
-        await assignRole(
-          membership.userId,
-          {
-            roleId: role.id,
-            scope: `ORGANIZATION:${organizationId}`,
-            scopeType: "ORGANIZATION",
-            scopeId: organizationId,
-          },
-          session,
-        );
-        rolesAssigned += 1;
+      } catch {
+        warnings.push(pendingBusinessRole);
       }
-    } catch (cause) {
-      warnings.push(`Attribution des roles incomplete : ${cause instanceof Error ? cause.message : String(cause)}`);
     }
-  } else {
-    warnings.push("userId absent sur l'invitation : roles HRM a attribuer apres acceptation.");
   }
 
   return {
@@ -345,7 +379,7 @@ export async function executeValidatedEmployeeInvite(
     matricule: employee.matricule,
     invitationStatus: membership.status,
     employee,
-    rolesAssigned,
+    invitationRoleId: employeeRoleId,
     warnings,
   };
 }

@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   addDependent: vi.fn(),
   listRoles: vi.fn(),
   assignRole: vi.fn(),
+  provisionDefaultRoles: vi.fn(),
 }));
 
 vi.mock("@ksm/shared/server/ksm/modules/employees", () => ({
@@ -40,6 +41,7 @@ vi.mock("@ksm/shared/server/ksm/modules/employee-profile", () => ({
 vi.mock("@ksm/shared/server/ksm/modules/admin", () => ({
   listRoles: mocks.listRoles,
   assignRole: mocks.assignRole,
+  provisionDefaultRoles: mocks.provisionDefaultRoles,
 }));
 
 vi.mock("@ksm/shared/server/logger", () => ({
@@ -131,7 +133,7 @@ describe("create-employee invitation orchestration", () => {
     expect(mocks.inviteOrganizationEmployee).not.toHaveBeenCalled();
   });
 
-  it("runs 4-step validated invitation + HRM creation + roles assignment", async () => {
+  it("runs 4-step validated invitation carrying the EMPLOYEE role + HRM creation", async () => {
     mocks.checkCnpsAvailability.mockResolvedValue(true);
     mocks.inviteOrganizationEmployee.mockResolvedValue({
       id: "mem-1",
@@ -153,7 +155,19 @@ describe("create-employee invitation orchestration", () => {
     expect(res.mode).toBe("INVITED");
     expect(res.membershipId).toBe("mem-1");
     expect(res.employeeId).toBe("emp-1");
-    expect(res.rolesAssigned).toBe(2);
+    expect(res.invitationRoleId).toBe("r-emp");
+    expect(mocks.inviteOrganizationEmployee).toHaveBeenCalledWith(
+      "org-1",
+      expect.objectContaining({ email: "alice@yowyob.com", roleId: "r-emp" }),
+      SESSION,
+    );
+    // La fonction metier (MANAGER) reste attribuee directement, au mieux, apres l'invitation.
+    expect(mocks.assignRole).toHaveBeenCalledTimes(1);
+    expect(mocks.assignRole).toHaveBeenCalledWith(
+      "u-alice",
+      expect.objectContaining({ roleId: "r-mgr" }),
+      SESSION,
+    );
     expect(mocks.cancelEmployeeInvitation).not.toHaveBeenCalled();
     expect(mocks.markInvitationRequestInvited).toHaveBeenCalledWith(
       "req-1",
@@ -205,6 +219,66 @@ describe("create-employee invitation orchestration", () => {
       expect.objectContaining({ managerId: "emp-mgr-1" }),
       SESSION,
     );
+  });
+
+  it("finds the EMPLOYEE role even when its code carries a scope suffix", async () => {
+    mocks.listRoles.mockResolvedValue([{ id: "r-emp-org", code: "EMPLOYEE#ORGANIZATION:org-1", name: "Employee" }]);
+    mocks.checkCnpsAvailability.mockResolvedValue(true);
+    mocks.inviteOrganizationEmployee.mockResolvedValue({
+      id: "mem-s",
+      organizationId: "org-1",
+      userId: "u-alice",
+      actorId: "a-alice",
+      status: "PENDING",
+    });
+    mocks.createEmployee.mockResolvedValue({ id: "emp-s", matricule: "EMP000011", actorId: "a-alice", status: "ACTIVE" });
+    mocks.markInvitationRequestInvited.mockResolvedValue({ id: "req-1", status: "INVITED" });
+
+    await executeValidatedEmployeeInvite({ ...BASE_INPUT, requestedRoleCode: undefined }, SESSION);
+    expect(mocks.inviteOrganizationEmployee).toHaveBeenCalledWith(
+      "org-1",
+      expect.objectContaining({ roleId: "r-emp-org" }),
+      SESSION,
+    );
+    expect(mocks.provisionDefaultRoles).not.toHaveBeenCalled();
+  });
+
+  it("provisions the default roles when EMPLOYEE is missing, then invites with its id", async () => {
+    mocks.listRoles
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([{ id: "r-emp-new", code: "EMPLOYEE", name: "Employee" }]);
+    mocks.provisionDefaultRoles.mockResolvedValue({});
+    mocks.checkCnpsAvailability.mockResolvedValue(true);
+    mocks.inviteOrganizationEmployee.mockResolvedValue({
+      id: "mem-p",
+      organizationId: "org-1",
+      userId: "u-alice",
+      actorId: "a-alice",
+      status: "PENDING",
+    });
+    mocks.createEmployee.mockResolvedValue({ id: "emp-p", matricule: "EMP000012", actorId: "a-alice", status: "ACTIVE" });
+    mocks.markInvitationRequestInvited.mockResolvedValue({ id: "req-1", status: "INVITED" });
+
+    await executeValidatedEmployeeInvite({ ...BASE_INPUT, requestedRoleCode: undefined }, SESSION);
+    expect(mocks.provisionDefaultRoles).toHaveBeenCalledWith(SESSION);
+    expect(mocks.inviteOrganizationEmployee).toHaveBeenCalledWith(
+      "org-1",
+      expect.objectContaining({ roleId: "r-emp-new" }),
+      SESSION,
+    );
+  });
+
+  it("refuses to invite when the EMPLOYEE role cannot be found, instead of creating a role-less member", async () => {
+    mocks.listRoles.mockResolvedValue([]);
+    mocks.provisionDefaultRoles.mockResolvedValue({});
+    mocks.checkCnpsAvailability.mockResolvedValue(true);
+
+    await expect(executeValidatedEmployeeInvite(BASE_INPUT, SESSION)).rejects.toMatchObject({
+      status: 409,
+      errorCode: "EMPLOYEE_ROLE_MISSING",
+    });
+    expect(mocks.inviteOrganizationEmployee).not.toHaveBeenCalled();
+    expect(mocks.createEmployee).not.toHaveBeenCalled();
   });
 
   it("compensates by cancelling invitation when HRM employee creation fails", async () => {

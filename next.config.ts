@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 
 const withNextIntl = createNextIntlPlugin("./src/shared/i18n/request.ts");
 
-const BUILD_NUMBER = "9";
+const BUILD_NUMBER = "10";
 
 const nextConfig: NextConfig = {
   // Build autonome pour l'image Docker (.next/standalone + server.js).

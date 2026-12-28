@@ -4,7 +4,8 @@ import { HttpError } from "@ksm/shared/lib/types/api";
 import type { AppSession } from "@ksm/shared/lib/types/auth";
 import { logger } from "@ksm/shared/server/logger";
 import { normalizeRoleCode } from "@ksm/shared/lib/roles";
-import { assignRole, createRole, listRoles } from "@ksm/shared/server/ksm/modules/admin";
+import { assignRole, listRoles } from "@ksm/shared/server/ksm/modules/admin";
+import { createEmployeeRole, findEmployeeRole } from "./employee-role";
 import {
   addDependent,
   cancelEmployeeInvitation,
@@ -109,36 +110,6 @@ export type ValidatedInviteResult = {
   warnings: string[];
 };
 
-const EMPLOYEE_ROLE_CODE = "EMPLOYEE";
-
-/**
- * Droits de self-service du role EMPLOYEE : ceux de la migration de reference du noyau (V68) et de
- * ses complements (V72 missions, V75 onboarding, V93 formations). Lecture de son propre dossier et
- * creation de ses propres demandes, jamais de validation.
- */
-const EMPLOYEE_ROLE_PERMISSIONS = [
-  "hrm:employee:read",
-  "hrm:contract:read",
-  "hrm:dependent:read",
-  "hrm:leave:create",
-  "hrm:leave:read",
-  "hrm:loan:create",
-  "hrm:loan:read",
-  "hrm:expense:create",
-  "hrm:expense:read",
-  "hrm:timesheet:create",
-  "hrm:timesheet:read",
-  "hrm:mission:read",
-  "hrm:mission:accept",
-  "hrm:training:read",
-  "hrm:training:request",
-  "hrm:review:read",
-  "hrm:medical:read",
-  "hrm:payroll:read",
-  "hrm:skill:read",
-  "hrm:onboarding:read",
-];
-
 /**
  * Role EMPLOYEE de l'organisation, a faire porter par l'invitation. Sans `roleId`, le noyau
  * rattache la personne a l'organisation sans aucun role : son jeton n'a alors aucun droit et la
@@ -146,26 +117,17 @@ const EMPLOYEE_ROLE_PERMISSIONS = [
  * a chaque invitation et on le cree ici, une seule fois par organisation, s'il manque.
  */
 async function resolveEmployeeRoleId(session: AppSession): Promise<string> {
-  const find = (roles: Awaited<ReturnType<typeof listRoles>>) =>
-    roles.find((role) => normalizeRoleCode(role.code) === EMPLOYEE_ROLE_CODE);
-
-  let role = find(await listRoles(session));
+  let role = findEmployeeRole(await listRoles(session));
+  let creationError: string | null = null;
   if (!role) {
     try {
-      role = await createRole(
-        {
-          code: EMPLOYEE_ROLE_CODE,
-          name: "Employee",
-          scopeType: "ORGANIZATION",
-          permissions: EMPLOYEE_ROLE_PERMISSIONS,
-        },
-        session,
-      );
+      role = await createEmployeeRole(session);
       logger.info({ roleId: role.id }, "orchestration.employee_role_created");
     } catch (cause) {
       // Refus du noyau, ou creation concurrente d'une autre invitation : on relit avant de conclure.
-      logger.warn({ cause: String(cause) }, "orchestration.employee_role_creation_failed");
-      role = find(await listRoles(session));
+      creationError = cause instanceof Error ? cause.message : String(cause);
+      logger.warn({ cause: creationError }, "orchestration.employee_role_creation_failed");
+      role = findEmployeeRole(await listRoles(session));
     }
   }
   if (!role) {
@@ -173,7 +135,8 @@ async function resolveEmployeeRoleId(session: AppSession): Promise<string> {
       status: 409,
       errorCode: "EMPLOYEE_ROLE_MISSING",
       message:
-        "Le role EMPLOYEE est introuvable et n'a pas pu etre cree dans l'organisation : l'invitation n'a pas ete envoyee.",
+        "Le role EMPLOYEE est introuvable et n'a pas pu etre cree dans l'organisation : l'invitation n'a pas ete envoyee." +
+        (creationError ? ` Cause : ${creationError}` : ""),
     });
   }
   return role.id;

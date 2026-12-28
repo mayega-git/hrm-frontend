@@ -10,9 +10,22 @@ import { logger } from "@ksm/shared/server/logger";
 import type { AppSession, SessionUser, WorkspaceContext } from "@ksm/shared/lib/types/auth";
 import { readOnlyPermissions } from "@ksm/shared/lib/roles";
 
+/**
+ * Organisation dont la session prend le nom, l'agence et les rôles.
+ *
+ * Avec un choix explicite (organisation, sinon tenant), on ne retient que ce qui y correspond : une organisation
+ * d'un autre espace ne prête jamais son nom ni ses rôles. Sans aucun choix, c'est la première du profil.
+ */
 export function pickPrimaryOrganization(
   organizations: UserOrganizationAccess[],
+  choice?: { organizationId?: string; tenantId?: string },
 ): UserOrganizationAccess | undefined {
+  if (choice?.organizationId) {
+    return organizations.find((org) => org.organizationId === choice.organizationId);
+  }
+  if (choice?.tenantId) {
+    return organizations.find((org) => !org.tenantId || org.tenantId === choice.tenantId);
+  }
   return organizations[0];
 }
 
@@ -33,7 +46,19 @@ export function buildSession(
 ): AppSession {
   const tenantId = tenantIdOverride ?? login.tenantId;
   const primaryOrg =
-    pickPrimaryOrganization(login.organizations ?? []) ?? null;
+    pickPrimaryOrganization(login.organizations ?? [], {
+      organizationId: organizationIdOverride,
+      tenantId: tenantIdOverride,
+    }) ?? null;
+  if (!primaryOrg && (organizationIdOverride || tenantIdOverride) && login.organizations?.length) {
+    // Espace choisi absent du profil : la session n'emprunte rien aux autres organisations ; ses droits
+    // viennent du jeton.
+    logAuthEvent("organization_not_in_profile", {
+      tenantId,
+      organizationId: organizationIdOverride ?? null,
+      profileOrganizations: login.organizations.length,
+    });
+  }
   const organizationId = organizationIdOverride ?? primaryOrg?.organizationId;
   const workspace: WorkspaceContext | undefined = organizationId
     ? {

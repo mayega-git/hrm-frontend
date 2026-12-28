@@ -44,6 +44,16 @@ export async function completeLogin(
         // Sans catalogue, la session s'ouvre sans organisation, comme avant.
       }
     }
+  } else if (!appSession.workspace.organizationName) {
+    // Organisation choisie mais absente du profil : son nom vient du catalogue, jamais d'une autre organisation.
+    const chosenId = appSession.workspace.organizationId;
+    try {
+      const orgs = await callKsm<CatalogOrg[]>("/api/organizations", {}, { session: appSession });
+      const own = orgs.find((org) => org.id === chosenId);
+      if (own) appSession.workspace.organizationName = own.shortName ?? own.longName ?? own.code;
+    } catch {
+      // Sans catalogue, le nom reste vide.
+    }
   }
 
   // La session a été construite en consultation seule : on rend les droits des rôles qu'il s'est donnés.

@@ -295,6 +295,7 @@ export async function executeValidatedEmployeeInvite(
         operateurMm: input.operateurMm,
       },
       session,
+      input.agencyId || undefined,
     );
 
     if (input.requestId) {

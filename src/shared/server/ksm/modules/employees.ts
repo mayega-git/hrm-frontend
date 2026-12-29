@@ -156,10 +156,18 @@ export function getEmployee(employeeId: string, session: AppSession) {
   return callKsm<EmployeeResponse>(`/api/v1/hrm/employees/${employeeId}`, {}, { session });
 }
 
-export function createEmployee(body: CreateEmployeeRequest, session: AppSession) {
+/**
+ * Cree une fiche employe. Le noyau pose l'agence de la fiche depuis l'en-tete X-Agency-Id :
+ * `agencyId` la force (ex. agence de la demande d'invitation), sinon l'agence du workspace est utilisee.
+ */
+export function createEmployee(
+  body: CreateEmployeeRequest,
+  session: AppSession,
+  agencyId?: string | null,
+) {
   return callKsm<EmployeeResponse>(
     "/api/v1/hrm/employees",
-    { method: "POST", body },
+    { method: "POST", body, ...(agencyId ? { agencyId } : {}) },
     { session },
   );
 }

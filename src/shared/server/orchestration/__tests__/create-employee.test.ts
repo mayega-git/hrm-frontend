@@ -218,7 +218,33 @@ describe("create-employee invitation orchestration", () => {
     expect(mocks.createEmployee).toHaveBeenCalledWith(
       expect.objectContaining({ managerId: "emp-mgr-1" }),
       SESSION,
+      undefined,
     );
+  });
+
+  it("forwards the invitation request agency to createEmployee, and none when absent", async () => {
+    mocks.checkCnpsAvailability.mockResolvedValue(true);
+    mocks.inviteOrganizationEmployee.mockResolvedValue({
+      id: "mem-ag",
+      organizationId: "org-1",
+      userId: "u-alice",
+      actorId: "a-alice",
+      status: "PENDING",
+    });
+    mocks.createEmployee.mockResolvedValue({
+      id: "emp-ag",
+      matricule: "EMP000014",
+      actorId: "a-alice",
+      status: "ACTIVE",
+    });
+    mocks.markInvitationRequestInvited.mockResolvedValue({ id: "req-1", status: "INVITED" });
+    mocks.assignRole.mockResolvedValue({});
+
+    await executeValidatedEmployeeInvite({ ...BASE_INPUT, agencyId: "ag-1" }, SESSION);
+    expect(mocks.createEmployee).toHaveBeenLastCalledWith(expect.any(Object), SESSION, "ag-1");
+
+    await executeValidatedEmployeeInvite({ ...BASE_INPUT, agencyId: null }, SESSION);
+    expect(mocks.createEmployee).toHaveBeenLastCalledWith(expect.any(Object), SESSION, undefined);
   });
 
   it("finds the EMPLOYEE role even when its code carries a scope suffix", async () => {
